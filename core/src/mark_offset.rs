@@ -118,6 +118,36 @@ impl fmt::Display for ConfigError {
 
 impl std::error::Error for ConfigError {}
 
+#[derive(Debug, Clone, PartialEq)]
+pub enum ComputeError {
+    Config(ConfigError),
+    MaskSizeMismatch {
+        expected: (u32, u32),
+        found: (u32, u32),
+    },
+}
+
+impl fmt::Display for ComputeError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            ComputeError::Config(e) => e.fmt(f),
+            ComputeError::MaskSizeMismatch { expected, found } => write!(
+                f,
+                "invalid input: mask size {}x{} differs from {}x{}",
+                found.0, found.1, expected.0, expected.1
+            ),
+        }
+    }
+}
+
+impl std::error::Error for ComputeError {}
+
+impl From<ConfigError> for ComputeError {
+    fn from(e: ConfigError) -> Self {
+        ComputeError::Config(e)
+    }
+}
+
 fn require_positive(key: String, value: Option<f64>) -> Result<(), ConfigError> {
     match value {
         Some(v) if v.is_finite() && v > 0.0 => Ok(()),
@@ -380,11 +410,22 @@ pub fn compute(
     frame: OutputFrame,
     mark_a: &[Mask],
     mark_b: Option<&[Mask]>,
-) -> Result<Outcome, ConfigError> {
-    let size = mark_a
-        .first()
-        .or_else(|| mark_b.and_then(|b| b.first()))
-        .map(|m| (m.width, m.height));
+) -> Result<Outcome, ComputeError> {
+    let used_b = if settings.mark_b.enabled {
+        mark_b.unwrap_or(&[])
+    } else {
+        &[]
+    };
+    let mut sizes = mark_a.iter().chain(used_b).map(|m| (m.width, m.height));
+    let size = sizes.next();
+    if let Some(first) = size {
+        if let Some(other) = sizes.find(|s| *s != first) {
+            return Err(ComputeError::MaskSizeMismatch {
+                expected: first,
+                found: other,
+            });
+        }
+    }
     settings.validate_with(size)?;
 
     let a = measure(&settings.mark_a, frame, Some(mark_a), f64::NAN);
