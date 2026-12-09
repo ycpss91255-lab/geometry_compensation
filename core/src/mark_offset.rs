@@ -288,10 +288,7 @@ impl Stats {
             InstanceSelect::Largest => masks
                 .iter()
                 .filter_map(|m| Self::collect(&settings.roi, |x, y| m.is_set(x, y)))
-                .fold(None, |best: Option<Stats>, s| match best {
-                    Some(b) if b.count >= s.count => Some(b),
-                    _ => Some(s),
-                }),
+                .reduce(|best, s| if s.count > best.count { s } else { best }),
         }
     }
 }
