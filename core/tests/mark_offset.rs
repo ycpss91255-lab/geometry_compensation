@@ -831,3 +831,123 @@ fn centroid_counts_only_the_foreground_inside_the_roi() {
     approx(opt.marks[0].feature_row_px, 405.0);
     approx(opt.marks[0].feature_col_px, 750.0);
 }
+
+const NON_FINITE: [f64; 3] = [f64::NAN, f64::INFINITY, f64::NEG_INFINITY];
+
+#[test]
+fn non_finite_known_height_is_a_config_error() {
+    for v in NON_FINITE {
+        let mut s = both_marks();
+        s.mark_a.scale.known_height_m = Some(v);
+        expect_key(&s, "mark_a.scale.known_height_m");
+        let mut s = both_marks();
+        s.mark_b.scale.known_height_m = Some(v);
+        expect_key(&s, "mark_b.scale.known_height_m");
+    }
+}
+
+#[test]
+fn non_finite_known_width_is_a_config_error() {
+    for v in NON_FINITE {
+        let mut s = both_marks();
+        s.mark_a.scale = Scale {
+            source: ScaleSource::KnownWidth,
+            known_height_m: None,
+            known_width_m: Some(v),
+            fixed_m_per_px: None,
+        };
+        expect_key(&s, "mark_a.scale.known_width_m");
+    }
+}
+
+#[test]
+fn non_finite_fixed_scale_is_a_config_error() {
+    for v in NON_FINITE {
+        let mut s = both_marks();
+        s.mark_b.scale = Scale {
+            source: ScaleSource::Fixed,
+            known_height_m: None,
+            known_width_m: None,
+            fixed_m_per_px: Some(v),
+        };
+        expect_key(&s, "mark_b.scale.fixed_m_per_px");
+    }
+}
+
+#[test]
+fn non_finite_target_is_a_config_error() {
+    let fields: [(&str, fn(&mut Target) -> &mut f64); 4] = [
+        ("target.row_px", |t| &mut t.row_px),
+        ("target.col_px", |t| &mut t.col_px),
+        ("target.offset_x_opt_m", |t| &mut t.offset_x_opt_m),
+        ("target.offset_y_opt_m", |t| &mut t.offset_y_opt_m),
+    ];
+    for (field, get) in fields {
+        for v in NON_FINITE {
+            let mut s = both_marks();
+            *get(&mut s.mark_a.target) = v;
+            expect_key(&s, &format!("mark_a.{field}"));
+            let mut s = both_marks();
+            *get(&mut s.mark_b.target) = v;
+            expect_key(&s, &format!("mark_b.{field}"));
+        }
+    }
+}
+
+fn small_frame_mark() -> Mask {
+    let (w, h) = (640u32, 480u32);
+    let mut px = vec![0u8; (w * h) as usize];
+    for y in 300..=350u32 {
+        for x in 100..=200u32 {
+            px[(y * w + x) as usize] = 255;
+        }
+    }
+    Mask::new(w, h, px).unwrap()
+}
+
+fn shared_roi_settings(select: InstanceSelect) -> MarkSettings {
+    let mut m = mark_settings();
+    m.roi = Roi {
+        x: 0..640,
+        y: 0..480,
+    };
+    m.instance_select = select;
+    m
+}
+
+#[test]
+fn masks_of_different_sizes_are_an_input_error() {
+    let full = rect(100, 200, 300, 350);
+    let small = small_frame_mark();
+    for select in [InstanceSelect::Union, InstanceSelect::Largest] {
+        let s = Settings {
+            mark_a: shared_roi_settings(select),
+            mark_b: shared_roi_settings(select),
+        };
+        let cases: [(Vec<Mask>, Vec<Mask>); 5] = [
+            (vec![full.clone(), small.clone()], vec![full.clone()]),
+            (vec![small.clone(), full.clone()], vec![full.clone()]),
+            (vec![full.clone()], vec![small.clone()]),
+            (vec![small.clone()], vec![full.clone()]),
+            (vec![full.clone()], vec![full.clone(), small.clone()]),
+        ];
+        for (a, b) in cases {
+            for frame in [OutputFrame::Optical, OutputFrame::Body] {
+                let r = compute(&s, frame, &a, Some(&b));
+                assert!(
+                    r.is_err(),
+                    "mask sizes {:?} / {:?} must be rejected, got {r:?}",
+                    a.len(),
+                    b.len()
+                );
+            }
+        }
+        assert!(compute(
+            &s,
+            OutputFrame::Body,
+            &[small.clone()],
+            Some(&[small.clone()])
+        )
+        .is_ok());
+    }
+}
