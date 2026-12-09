@@ -120,8 +120,10 @@ impl std::error::Error for ConfigError {}
 
 fn require_positive(key: String, value: Option<f64>) -> Result<(), ConfigError> {
     match value {
-        Some(v) if v > 0.0 => Ok(()),
-        _ => Err(ConfigError(format!("{key} must be present and > 0"))),
+        Some(v) if v.is_finite() && v > 0.0 => Ok(()),
+        _ => Err(ConfigError(format!(
+            "{key} must be present, finite and > 0"
+        ))),
     }
 }
 
@@ -135,6 +137,17 @@ impl MarkSettings {
                 return Err(ConfigError(format!(
                     "{name}.roi exceeds the image {width}x{height}"
                 )));
+            }
+        }
+        let t = &self.target;
+        for (field, v) in [
+            ("row_px", t.row_px),
+            ("col_px", t.col_px),
+            ("offset_x_opt_m", t.offset_x_opt_m),
+            ("offset_y_opt_m", t.offset_y_opt_m),
+        ] {
+            if !v.is_finite() {
+                return Err(ConfigError(format!("{name}.target.{field} must be finite")));
             }
         }
         match self.scale.source {
