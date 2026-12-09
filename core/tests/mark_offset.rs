@@ -874,9 +874,11 @@ fn non_finite_fixed_scale_is_a_config_error() {
     }
 }
 
+type TargetField = fn(&mut Target) -> &mut f64;
+
 #[test]
 fn non_finite_target_is_a_config_error() {
-    let fields: [(&str, fn(&mut Target) -> &mut f64); 4] = [
+    let fields: [(&str, TargetField); 4] = [
         ("target.row_px", |t| &mut t.row_px),
         ("target.col_px", |t| &mut t.col_px),
         ("target.offset_x_opt_m", |t| &mut t.offset_x_opt_m),
