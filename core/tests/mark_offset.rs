@@ -755,3 +755,79 @@ fn roi_outside_the_image_is_a_config_error() {
     };
     expect_key(&s, "mark_b.roi");
 }
+
+#[test]
+fn too_small_still_reports_the_diagnostics() {
+    let m = rect(700, 800, 380, 400);
+    for frame in [OutputFrame::Optical, OutputFrame::Body] {
+        let r = run(&settings_a(mark_settings()), frame, &[m.clone()], None);
+        assert_eq!(r.status, Status::MarkATooSmall);
+        let x = &r.marks[0];
+        assert!(x.dx.is_nan() && x.dy.is_nan() && x.dz.is_nan());
+        approx(x.scale_m_per_px, 0.005);
+        approx(x.feature_row_px, 390.0);
+        approx(x.feature_col_px, 750.0);
+    }
+}
+
+#[test]
+fn disabled_mark_b_with_invalid_settings_is_not_an_error() {
+    let mut b = disabled_b();
+    b.roi = Roi {
+        x: 300..300,
+        y: 0..2000,
+    };
+    b.target.row_px = f64::NAN;
+    b.target.offset_x_opt_m = f64::INFINITY;
+    b.scale = Scale {
+        source: ScaleSource::Fixed,
+        known_height_m: None,
+        known_width_m: None,
+        fixed_m_per_px: Some(-0.004),
+    };
+    let s = Settings {
+        mark_a: mark_settings(),
+        mark_b: b,
+    };
+    assert!(s.validate(W, H).is_ok());
+    let (opt, _) = check_both(&s, &[mark()], None, 0, 0.1, -0.02);
+    assert_eq!(opt.marks.len(), 1);
+}
+
+#[test]
+fn largest_with_equal_areas_takes_the_first_instance() {
+    let mut a = mark_settings();
+    a.instance_select = InstanceSelect::Largest;
+    let left = rect(700, 800, 380, 430);
+    let right = rect(900, 1000, 380, 430);
+    let (opt, _) = check_both(
+        &settings_a(a.clone()),
+        &[left.clone(), right.clone()],
+        None,
+        0,
+        0.1,
+        -0.02,
+    );
+    approx(opt.marks[0].feature_col_px, 750.0);
+    let (opt, _) = check_both(&settings_a(a), &[right, left], None, 0, 0.5, -0.02);
+    approx(opt.marks[0].feature_col_px, 950.0);
+}
+
+#[test]
+fn centroid_counts_only_the_foreground_inside_the_roi() {
+    let mut a = mark_settings();
+    a.roi = Roi {
+        x: 640..1280,
+        y: 0..600,
+    };
+    a.feature.row = RowFeature::Centroid;
+    a.feature.col = ColFeature::Centroid;
+    let mut px = vec![0u8; (W * H) as usize];
+    paint(&mut px, 700, 800, 380, 430);
+    paint(&mut px, 0, 639, 0, 959);
+    paint(&mut px, 700, 800, 600, 959);
+    let m = Mask::new(W, H, px).unwrap();
+    let (opt, _) = check_both(&settings_a(a), &[m], None, 0, 0.1, -0.02);
+    approx(opt.marks[0].feature_row_px, 405.0);
+    approx(opt.marks[0].feature_col_px, 750.0);
+}
