@@ -735,7 +735,7 @@ fn empty_roi_is_a_config_error() {
     let mut s = both_marks();
     s.mark_b.roi = Roi {
         x: 0..1280,
-        y: 500..400,
+        y: 400..400,
     };
     expect_key(&s, "mark_b.roi");
 }
