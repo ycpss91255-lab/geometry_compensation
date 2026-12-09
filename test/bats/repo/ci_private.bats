@@ -142,6 +142,12 @@ contains_all() {
   [[ "${output}" != *"||"* ]]
 }
 
+@test "merge: only while the pull request is still open" {
+  run job_if merge
+  echo "if: ${output}"
+  contains_all "${output}" "github.event.pull_request.state == 'open'"
+}
+
 @test "merge: permissions contents, pull-requests, issues, actions: write" {
   run job_perms merge
   echo "permissions: ${output}"
