@@ -1,23 +1,4 @@
 #!/usr/bin/env bats
-# Issue #1, second slice, step 2: parameter layers and QoS of the example
-# node ros_node (doc/node-spec.md, "參數分層" and "QoS").
-#
-# Parameter layers, later wins: repo param file < deployment param file <
-# ROS param at start (-p). launch/ros_node.launch.xml takes the deployment
-# param file as the launch argument DEPLOY_ARG (default empty = none); when
-# given, it is loaded after the repo param file.
-#
-# QoS: every endpoint's QoS comes from the parameters
-# qos.<input|output>.<port>.{reliability,durability,history,depth}; their
-# defaults live in the repo param file only (no default in code). The schema
-# requires them and restricts their values. `ros2 topic info -v` shows a
-# remote endpoint's reliability and durability; history and depth show as
-# UNKNOWN there, so those two are checked through the param file, the schema
-# and the mandatory-parameter tests only.
-#
-# Install: only the top-level config/*.param.yaml files go to
-# share/$PKG/config/; node_helper.bash plants a base component dir
-# (config/shell/) and a stray top-level file in the build copy.
 
 DEPLOY_ARG=deploy_param_file
 QOS_KEYS=(reliability durability history depth)
@@ -41,7 +22,6 @@ teardown() {
   node_teardown
 }
 
-# param_get <file> <dotted.name>: the value under /** ros__parameters.
 param_get() {
   python3 -c '
 import sys, yaml
@@ -52,10 +32,6 @@ print(v)
 ' "$1" "$2"
 }
 
-# param_edit <in> <out> <dotted.name> [<yaml value>]: copy a param file with
-# one parameter set to the value, or removed when no value is given. On
-# removal, parent maps left empty are removed too (rcl's YAML parser rejects
-# an empty map).
 param_edit() {
   python3 -c '
 import sys, yaml
@@ -77,7 +53,6 @@ yaml.safe_dump(d, open(sys.argv[2], "w"))
 ' "$@"
 }
 
-# The other value of a two-valued QoS policy.
 flip() {
   case "$1" in
     reliable) echo best_effort ;;
@@ -88,9 +63,6 @@ flip() {
   esac
 }
 
-# endpoint_qos <topic> <PUBLISHER|SUBSCRIPTION>: poll `ros2 topic info -v`
-# until node /t/ros_node shows that endpoint on the topic (~30 s); prints
-# "<Reliability> <Durability>", e.g. "RELIABLE VOLATILE".
 endpoint_qos() {
   local topic="$1" kind="$2" info="" got=""
   for _ in $(seq 1 15); do
@@ -124,7 +96,6 @@ endpoint_qos() {
   return 1
 }
 
-# expect_qos <topic> <kind> <reliability> <durability> (param spelling).
 expect_qos() {
   local got want
   got="$(endpoint_qos "$1" "$2")" || return 1
@@ -133,18 +104,14 @@ expect_qos() {
   [ "${got}" = "${want}" ]
 }
 
-# schema_check <param file>: run param_schema.sh against the repo schema.
 schema_check() {
   run "${PS}" "$1" "${SCHEMA}"
   echo "exit=${status}"
   echo "${output}"
 }
 
-# --- parameter layers ----------------------------------------------------------
-
 @test "launch with deploy_param_file: the deployment file's prefix wins over the repo file" {
   local deploy="${BATS_TEST_TMPDIR}/deploy.param.yaml"
-  # Only the prefix: every other parameter must still come from the repo file.
   cat >"${deploy}" <<'YAML'
 /**:
   ros__parameters:
@@ -187,8 +154,6 @@ YAML
   echo "received=[${RECEIVED}]"
   [ "${RECEIVED}" = "clihello" ]
 }
-
-# --- QoS: param file and schema -------------------------------------------------
 
 @test "repo param file sets qos.{input,output}.data.{reliability,durability,history,depth}" {
   local dir key v
@@ -254,8 +219,6 @@ YAML
   done
 }
 
-# --- QoS: running node ----------------------------------------------------------
-
 @test "publisher and subscription QoS match the repo param file (topic info -v)" {
   start_run --params-file "$(repo_params)"
   expect_qos "${OUT_TOPIC}" PUBLISHER \
@@ -319,8 +282,6 @@ YAML
   [ "${status}" -ne 124 ] && [ "${status}" -ne 137 ] || { echo "node did not exit by itself (timeout: exit ${status})"; false; }
   grep -qF 'qos.output.data.reliability' <<<"${output}"
 }
-
-# --- install: only top-level config/*.param.yaml -------------------------------
 
 @test "the ROS package's share/config holds exactly the top-level config/*.param.yaml files" {
   require_build

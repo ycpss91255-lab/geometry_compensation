@@ -1,22 +1,4 @@
 #!/usr/bin/env bats
-# Issue #1, second slice, step 1: the template's example node, end to end.
-#
-# Structure under test (set by the repo lead):
-#   - node `ros_node`: the bin target of the ros crate (ros/src/main.rs,
-#     Cargo package $PKG). It subscribes ~/input/data and publishes
-#     ~/output/data (std_msgs/String); the processing lives in the core crate ($CORE):
-#     output = processing.prefix + input. processing.prefix is a mandatory
-#     parameter with no default in code.
-#   - the ROS package ($PKG): ros/package.xml, built with colcon
-#     (colcon-ros-cargo), runnable as `ros2 run $PKG ros_node`.
-#   - config/ros_node.param.yaml, schema/ros_node.schema.json and
-#     launch/ros_node.launch.xml live at the repo root and are installed to
-#     share/$PKG/{config,schema,launch}/ (how is up to the
-#     implementation; only the result is checked).
-#
-# Build, node start/stop and topic helpers: node_helper.bash (the repo is
-# colcon-built once per container run from a writable copy; each node test
-# has its own ROS_DOMAIN_ID and stops the node in teardown).
 
 setup_file() {
   load test_helper
@@ -33,8 +15,6 @@ setup() {
 teardown() {
   node_teardown
 }
-
-# --- build and install -------------------------------------------------------
 
 @test "colcon builds the repo: the ROS package with executable ros_node" {
   require_build
@@ -77,8 +57,6 @@ sys.exit("no package " + os.environ["PKG"])
   done
 }
 
-# --- running node ------------------------------------------------------------
-
 @test "ros2 launch (namespace /t): /t/ros_node subscribes input/data, publishes output/data" {
   start_launch
   wait_for_endpoints
@@ -111,7 +89,6 @@ sys.exit("no package " + os.environ["PKG"])
   require_build
   local params names
   params="$(repo_params)"
-  # Every parameter the repo file sets (dotted names); the log must name one.
   names="$(python3 -c '
 import sys, yaml
 def walk(d, pre):
@@ -152,10 +129,6 @@ yaml.safe_dump(d, open(sys.argv[2], "w"))
   [ "${status}" -ne 124 ] && [ "${status}" -ne 137 ] || { echo "node did not exit by itself (timeout: exit ${status})"; false; }
   grep -qF 'processing.prefix' <<<"${output}"
 }
-
-# --- repo param file vs schema (gate) -----------------------------------------
-# In this suite, not test/bats/repo: param_schema.sh needs PyYAML and
-# jsonschema, which the devel-test image has and the test-tools image lacks.
 
 @test "repo root has config/ros_node.param.yaml and schema/ros_node.schema.json" {
   [ -f "${RS_SRC}/config/ros_node.param.yaml" ] || { echo "missing config/ros_node.param.yaml"; false; }

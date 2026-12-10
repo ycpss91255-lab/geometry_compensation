@@ -1,19 +1,4 @@
 #!/usr/bin/env bats
-# Issue #2 acceptance: every topic-override layer has a test (see the
-# "topic 名稱覆蓋" section of doc/node-spec.md):
-#   repo param file < deployment param file < -p ; -r only applies while the
-#   parameter keeps its default ~/input/<port> (-p wins over -r).
-#
-# Fixture: test/fixtures/topic_probe, a standalone Cargo package depending
-# on the ROS package ($PKG, ros/) through the dependency alias `node`
-# (Cargo.toml says @PKG@; the build replaces it with $PKG). It declares the mandatory parameters
-# topics.input.data / topics.output.data (no default in code), subscribes to
-# the input and publishes the output (std_msgs/String). It carries a
-# COLCON_IGNORE so the colcon fixture build (03_custom_msg) skips it.
-#
-# Each test starts the probe in namespace /t on its own ROS_DOMAIN_ID
-# (localhost only), under a timeout, reads the actual topics with
-# `ros2 node info`, and stops the node in teardown.
 
 PROBE_NODE=/t/topic_probe
 
@@ -30,7 +15,6 @@ setup() {
   REPO_PARAMS="${PROBE_SRC}/config/topic_probe.param.yaml"
   DEPLOY_PARAMS="${PROBE_SRC}/deploy/topic_probe.param.yaml"
   PROBE_PID=""
-  # Isolate each test's DDS traffic.
   export ROS_DOMAIN_ID=$((100 + BATS_TEST_NUMBER))
   export ROS_LOCALHOST_ONLY=1
 }
@@ -47,9 +31,6 @@ teardown() {
   wait 2>/dev/null || true
 }
 
-# Build the fixture once per container run (writable staged copy; the
-# path dependency ../../../ros resolves inside the staged repo). Its
-# Cargo.toml names the ROS package @PKG@: filled in with $PKG here.
 rs_probe_build_once() {
   local status_file="${RS_WS}/topic_probe.status"
   if [[ ! -f "${status_file}" ]]; then
@@ -63,7 +44,6 @@ rs_probe_build_once() {
   fi
 }
 
-# Fail the test (with the build log) unless the fixture built.
 require_probe() {
   if [[ "$(cat "${RS_WS}/topic_probe.status")" != "0" || ! -x "${PROBE_BIN}" ]]; then
     echo "topic_probe build failed:"
@@ -72,7 +52,6 @@ require_probe() {
   fi
 }
 
-# start_probe <ros args...>: run the probe in namespace /t in the background.
 start_probe() {
   require_probe || return 1
   timeout --signal=INT --kill-after=5 120 "${PROBE_BIN}" --ros-args -r __ns:=/t "$@" \
@@ -80,8 +59,6 @@ start_probe() {
   PROBE_PID=$!
 }
 
-# Topics listed under "<section>:" (Subscribers / Publishers) of
-# `ros2 node info`, minus the ones every rclrs node has.
 node_topics() {
   local section="$1" info="$2"
   awk -v want="  ${section}:" '
@@ -90,9 +67,6 @@ node_topics() {
   ' <<<"${info}" | grep -vxE '/parameter_events|/rosout' | sort
 }
 
-# wait_for_endpoints: poll `ros2 node info` until the probe shows at least
-# one subscriber and one publisher of its own, or give up after ~30 s.
-# Sets SUBS / PUBS.
 wait_for_endpoints() {
   local info i
   SUBS="" PUBS=""
@@ -117,7 +91,6 @@ wait_for_endpoints() {
   return 1
 }
 
-# expect_topics <input> <output>
 expect_topics() {
   wait_for_endpoints || return 1
   echo "subscribers: ${SUBS}"

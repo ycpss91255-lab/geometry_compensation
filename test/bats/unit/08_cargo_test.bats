@@ -1,10 +1,4 @@
 #!/usr/bin/env bats
-# The workspace's Rust tests (cargo test) run in the gate: `just test` runs
-# this suite in the devel-test image. Offline (CARGO_NET_OFFLINE, crates
-# pre-fetched in the image), on the writable staged copy of the repo.
-#
-# Besides exit 0, the ROS package's ($PKG) library unit tests must actually have run:
-# a passing `cargo test` that ran 0 of them would hide them.
 
 setup_file() {
   load test_helper
@@ -28,8 +22,6 @@ setup() {
 }
 
 @test "cargo test ran the ROS package's library unit tests (more than 0 passed)" {
-  # The "test result" line that follows the $PKG lib test binary
-  # (Running unittests src/lib.rs (.../deps/$PKG-<hash>)).
   local passed
   passed="$(awk -v pkg="${PKG}" '
     /^ *Running / { cur = ($0 ~ /unittests src\/lib\.rs/ && $0 ~ ("/" pkg "-[0-9a-f]+\\)")) }

@@ -1,17 +1,5 @@
 #!/usr/bin/env bats
-# Issue #1, second slice, step 3: log forwarding (doc/node-spec.md, "log").
-#
-# The core crate ($CORE) logs with the `log` crate; $PKG::logging forwards the
-# records to the node's ROS logger, so they reach /rosout. The example
-# node's core warns (message contains "empty") on an empty input and still
-# outputs the prefix; a normal input logs no warning. The forwarder
-# throttles per call site: at most one record per site per second.
-#
-# Each test records /rosout (rcl_interfaces/msg/Log) with
-# `ros2 topic echo --no-daemon` from before the node starts, under a
-# timeout, then inspects the records. Node helpers: node_helper.bash.
 
-# rcl_interfaces/msg/Log level of WARN.
 ROS_WARN=30
 
 setup_file() {
@@ -36,7 +24,6 @@ teardown() {
   node_teardown
 }
 
-# stop_bg <pid>: stop a background job started under timeout (own group).
 stop_bg() {
   [[ -n "$1" ]] || return 0
   kill -INT -- "-$1" 2>/dev/null || kill -INT "$1" 2>/dev/null || true
@@ -47,7 +34,6 @@ stop_bg() {
   kill -KILL -- "-$1" 2>/dev/null || true
 }
 
-# start_output_echo: record every message on the output topic.
 start_output_echo() {
   PYTHONUNBUFFERED=1 timeout --signal=INT --kill-after=5 120 \
     ros2 topic echo --no-daemon --field data "${OUT_TOPIC}" std_msgs/msg/String \
@@ -55,12 +41,10 @@ start_output_echo() {
   OUT_PID=$!
 }
 
-# Number of messages recorded on the output topic.
 output_count() {
   grep -cx -- '---' "${OUT_LOG}" || true
 }
 
-# wait_outputs <n>: wait (~15 s) until <n> outputs were recorded.
 wait_outputs() {
   for _ in $(seq 1 30); do
     [ "$(output_count)" -ge "$1" ] && return 0
@@ -71,20 +55,15 @@ wait_outputs() {
   return 1
 }
 
-# send_empty <n>: publish <n> empty strings at 10 Hz on the input, once the
-# node's subscription is matched (so none is lost).
 send_empty() {
   timeout --signal=INT --kill-after=5 30 ros2 topic pub -w 1 -t "$1" -r 10 \
     "${IN_TOPIC}" std_msgs/msg/String "{data: ''}" >/dev/null 2>&1 3>&-
 }
 
-# Number of WARN records from ros_node containing "empty".
 warn_empty_count() {
   rosout_records "${ROS_WARN}" | awk -v w="${ROS_WARN}" '$1 == w' | grep -c empty || true
 }
 
-# start_rosout: record /rosout in the background (unbuffered, so the file
-# is up to date while the recorder runs).
 start_rosout() {
   PYTHONUNBUFFERED=1 timeout --signal=INT --kill-after=5 120 \
     ros2 topic echo --no-daemon /rosout rcl_interfaces/msg/Log \
@@ -104,9 +83,6 @@ stop_rosout() {
   ROSOUT_PID=""
 }
 
-# rosout_records <min level>: the recorded /rosout messages from a logger
-# whose name contains ros_node with level >= <min level>, one per line as
-# "<level> <name> <msg>".
 rosout_records() {
   python3 -c '
 import sys, yaml
@@ -115,7 +91,7 @@ for doc in open(sys.argv[1]).read().split("\n---"):
     try:
         m = yaml.safe_load(doc)
     except yaml.YAMLError:
-        continue  # a record cut short by stopping the recorder
+        continue
     if not isinstance(m, dict) or "level" not in m:
         continue
     if "ros_node" in str(m.get("name", "")) and int(m["level"]) >= min_level:
@@ -123,8 +99,6 @@ for doc in open(sys.argv[1]).read().split("\n---"):
 ' "${ROSOUT_LOG}" "$1"
 }
 
-# wait_for_warn_empty: poll the recording (~20 s) for a WARN record from
-# ros_node whose message contains "empty".
 wait_for_warn_empty() {
   for _ in $(seq 1 20); do
     rosout_records "${ROS_WARN}" | awk -v w="${ROS_WARN}" '$1 == w' | grep -q empty && return 0
@@ -157,14 +131,11 @@ wait_for_warn_empty() {
   start_run --params-file "$(repo_params)"
   roundtrip hello
   echo "received=[${RECEIVED}]"
-  # Leave time for a (wrong) warning to arrive.
   sleep 3
   local recs
   recs="$(rosout_records "${ROS_WARN}")"
   echo "records >= WARN after 'hello': [${recs}]"
   [ -z "${recs}" ] || { echo "warning for a normal input"; false; }
-  # Control: the recording works (an empty input does show up), so the
-  # silence above is real and not a dead recorder.
   roundtrip ""
   wait_for_warn_empty ||
     { echo "control failed: no WARN 'empty' record either (recorder or forwarding broken)"; false; }
@@ -176,14 +147,12 @@ wait_for_warn_empty() {
   start_run --params-file "$(repo_params)"
   wait_for_endpoints
   send_empty 5
-  # All five were processed (the node still outputs the prefix each time).
   wait_outputs 5
   sleep 1
   local n
   n="$(warn_empty_count)"
   echo "after 5 empty inputs in ~0.5 s: ${n} WARN 'empty' record(s)"
   [ "${n}" -eq 1 ] || { rosout_records "${ROS_WARN}"; false; }
-  # More than a second after the first warning.
   sleep 1
   send_empty 1
   wait_outputs 6
