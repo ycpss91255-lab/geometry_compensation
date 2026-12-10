@@ -2,6 +2,8 @@
 //! so it builds and tests without a ROS environment. It reports through
 //! the `log` crate; the ROS layer forwards the records to ROS logging.
 
+pub mod mark_offset;
+
 /// The example node's processing: puts a fixed prefix in front of each input.
 ///
 /// The prefix comes from the parameter `processing.prefix`; the ROS layer
