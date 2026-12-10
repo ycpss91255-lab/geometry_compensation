@@ -4,7 +4,6 @@ setup() {
   load test_helper
 }
 
-# BASE_IMAGE value from setup.toml [[build.args]].
 setup_base_image() {
   yq -p toml -o yaml \
     '[.build.args[] | select(.key == "BASE_IMAGE") | .value] | .[0] // ""' \

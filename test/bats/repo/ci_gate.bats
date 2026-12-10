@@ -1,14 +1,9 @@
 #!/usr/bin/env bats
-# Check name of a job = its `name:` if set, else its job id. A job that
-# calls a reusable workflow (`uses:`) reports as "<name> / <inner job>"
-# and a matrix job as "<name> (<values>)", so neither yields a check
-# named exactly `gate`.
 
 setup() {
   load test_helper
 }
 
-# Workflow files that define a job whose check name is exactly `gate`.
 gate_workflows() {
   local f
   while IFS= read -r f; do
@@ -52,7 +47,6 @@ gate_workflows() {
   [ -n "${output}" ]
   local f
   for f in ${output}; do
-    # `on:` may be a string, a list or a map.
     yq -e '.on | (
              (tag == "!!str" and . == "merge_group") or
              (tag == "!!seq" and any_c(. == "merge_group")) or
