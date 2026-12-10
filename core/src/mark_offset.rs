@@ -411,11 +411,7 @@ pub fn compute(
     mark_a: &[Mask],
     mark_b: Option<&[Mask]>,
 ) -> Result<Outcome, ComputeError> {
-    let used_b = if settings.mark_b.enabled {
-        mark_b.unwrap_or(&[])
-    } else {
-        &[]
-    };
+    let used_b = mark_b.filter(|_| settings.mark_b.enabled).unwrap_or(&[]);
     let mut sizes = mark_a.iter().chain(used_b).map(|m| (m.width, m.height));
     let size = sizes.next();
     if let Some(first) = size {
