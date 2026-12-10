@@ -1,6 +1,6 @@
 use node_core::mark_offset::{
-    compute, ColFeature, Feature, InstanceSelect, MarkResult, MarkSettings, Mask, Outcome,
-    OutputFrame, Roi, RowFeature, Scale, ScaleSource, Settings, Status, Target,
+    compute, ColFeature, ComputeError, Feature, InstanceSelect, MarkResult, MarkSettings, Mask,
+    Outcome, OutputFrame, Roi, RowFeature, Scale, ScaleSource, Settings, Status, Target,
 };
 
 const W: u32 = 1280;
@@ -952,4 +952,52 @@ fn masks_of_different_sizes_are_an_input_error() {
         )
         .is_ok());
     }
+}
+
+#[test]
+fn disabled_mark_b_with_a_different_mask_size_is_ignored() {
+    let s = settings_a(mark_settings());
+    let b = [small_frame_mark()];
+    let (opt, body) = check_both(&s, &[mark()], Some(&b), 0, 0.1, -0.02);
+    assert_eq!(opt.marks.len(), 1);
+    assert_eq!(body.marks.len(), 1);
+}
+
+fn small_frame_mark_b() -> MarkSettings {
+    let mut b = shared_roi_settings(InstanceSelect::Union);
+    b.target.row_px = 330.0;
+    b.target.col_px = 120.0;
+    b
+}
+
+#[test]
+fn without_mark_a_masks_the_roi_is_checked_against_the_mark_b_size() {
+    let b = [small_frame_mark()];
+    let ok = Settings {
+        mark_a: shared_roi_settings(InstanceSelect::Union),
+        mark_b: small_frame_mark_b(),
+    };
+    for frame in [OutputFrame::Optical, OutputFrame::Body] {
+        let r = compute(&ok, frame, &[], Some(&b)).expect("roi fits the mark_b size");
+        assert_eq!(r.status, Status::MarkANotFound);
+        assert_all_nan(&r.marks[0]);
+        approx(r.marks[1].scale_m_per_px, 0.002);
+    }
+    let r = compute(&ok, OutputFrame::Optical, &[], Some(&b)).unwrap();
+    approx(r.marks[1].dx, 0.06);
+    approx(r.marks[1].dy, -0.01);
+
+    let mut s = ok.clone();
+    s.mark_b.roi = Roi { x: 0..W, y: 0..480 };
+    let err =
+        compute(&s, OutputFrame::Body, &[], Some(&b)).expect_err("mark_b roi exceeds 640x480");
+    assert!(matches!(err, ComputeError::Config(_)), "{err:?}");
+    assert!(err.to_string().contains("mark_b.roi"), "{err}");
+
+    let mut s = ok.clone();
+    s.mark_a.roi = Roi { x: 0..640, y: 0..H };
+    let err =
+        compute(&s, OutputFrame::Body, &[], Some(&b)).expect_err("mark_a roi exceeds 640x480");
+    assert!(matches!(err, ComputeError::Config(_)), "{err:?}");
+    assert!(err.to_string().contains("mark_a.roi"), "{err}");
 }
