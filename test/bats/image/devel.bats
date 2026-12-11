@@ -1,11 +1,4 @@
 #!/usr/bin/env bats
-# ros_node-rs#1 shared image: devel follows base's convention -- its user
-# is the one the build is handed (USER_NAME / USER_UID / USER_GID build
-# args, which base's build fills from the host account). devel is local
-# only and never published; rust-base is what consumers FROM. Building
-# with a made-up host account (hostperson / 4321) stands in for any host:
-# the image user must be exactly that account. CARGO_HOME (with the
-# pre-fetched crates) must still be usable by any uid.
 
 load test_helper
 
@@ -64,10 +57,6 @@ setup_file() {
 }
 
 @test "devel: any uid can cargo fetch + build a crate not yet in the registry" {
-  # A crate the image did not pre-fetch, so cargo must WRITE the registry
-  # (download into registry/cache, unpack into registry/src) as a uid that
-  # is not the image user. Needs network to crates.io. (An offline build
-  # of a pre-fetched crate only reads the registry, so it proves nothing.)
   # shellcheck disable=SC2016 # expanded in the container
   run rs_in "${DEVEL_TAG}" --user 4242:4242 -e HOME=/tmp -e CARGO_NET_OFFLINE=false -- '
     if ls "${CARGO_HOME}"/registry/cache/*/itoa-1.0.11.crate >/dev/null 2>&1; then
