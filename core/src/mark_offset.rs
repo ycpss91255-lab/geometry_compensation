@@ -206,6 +206,10 @@ impl Settings {
         self.validate_with(Some((width, height)))
     }
 
+    pub fn validate_static(&self) -> Result<(), ConfigError> {
+        self.validate_with(None)
+    }
+
     fn validate_with(&self, size: Option<(u32, u32)>) -> Result<(), ConfigError> {
         if !self.mark_a.enabled {
             return Err(ConfigError("mark_a.enabled must be true".into()));
