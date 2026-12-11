@@ -401,3 +401,101 @@ fn target_must_be_finite() {
         assert_names(&Params::base().set(key, f(f64::NAN)).err(), key);
     }
 }
+
+#[test]
+fn integer_value_for_a_float_key_converts_to_float() {
+    let t = Params::base()
+        .set("mark_a.target.row_px", i(415))
+        .set("mark_a.target.col_px", i(700))
+        .set("mark_a.target.offset_x_opt_m", i(0))
+        .set("mark_a.target.offset_y_opt_m", i(-1))
+        .set("mark_a.scale.known_height_m", i(2))
+        .set("mark_a.scale.known_width_m", i(3))
+        .set("mark_a.scale.fixed_m_per_px", i(1))
+        .set("mark_b.target.row_px", i(650))
+        .set("mark_b.target.col_px", i(250))
+        .set("mark_b.target.offset_x_opt_m", i(1))
+        .set("mark_b.target.offset_y_opt_m", i(0))
+        .set("mark_b.scale.known_height_m", i(4))
+        .set("mark_b.scale.known_width_m", i(5))
+        .set("mark_b.scale.fixed_m_per_px", i(6))
+        .ok();
+    assert_eq!(
+        t.settings.mark_a.target,
+        Target {
+            row_px: 415.0,
+            col_px: 700.0,
+            offset_x_opt_m: 0.0,
+            offset_y_opt_m: -1.0,
+        }
+    );
+    assert_eq!(
+        t.settings.mark_a.scale,
+        Scale {
+            source: ScaleSource::KnownHeight,
+            known_height_m: Some(2.0),
+            known_width_m: Some(3.0),
+            fixed_m_per_px: Some(1.0),
+        }
+    );
+    assert_eq!(
+        t.settings.mark_b.target,
+        Target {
+            row_px: 650.0,
+            col_px: 250.0,
+            offset_x_opt_m: 1.0,
+            offset_y_opt_m: 0.0,
+        }
+    );
+    assert_eq!(
+        t.settings.mark_b.scale,
+        Scale {
+            source: ScaleSource::MarkA,
+            known_height_m: Some(4.0),
+            known_width_m: Some(5.0),
+            fixed_m_per_px: Some(6.0),
+        }
+    );
+}
+
+#[test]
+fn integer_value_for_the_used_scale_is_validated_as_float() {
+    for (source, key) in [
+        ("known_height", "mark_a.scale.known_height_m"),
+        ("known_width", "mark_a.scale.known_width_m"),
+        ("fixed", "mark_a.scale.fixed_m_per_px"),
+    ] {
+        for bad in [0, -1] {
+            let err = Params::base()
+                .set("mark_a.scale.source", s(source))
+                .set(key, i(bad))
+                .err();
+            assert_names(&err, key);
+        }
+    }
+}
+
+#[test]
+fn non_number_for_a_float_key_names_the_key() {
+    for key in [
+        "mark_a.target.row_px",
+        "mark_a.target.col_px",
+        "mark_a.target.offset_x_opt_m",
+        "mark_a.target.offset_y_opt_m",
+        "mark_a.scale.known_height_m",
+        "mark_a.scale.known_width_m",
+        "mark_a.scale.fixed_m_per_px",
+        "mark_b.target.row_px",
+        "mark_b.target.offset_y_opt_m",
+        "mark_b.scale.fixed_m_per_px",
+    ] {
+        for value in [
+            s("1"),
+            b(true),
+            ia(&[1]),
+            ParameterValue::DoubleArray(Arc::from([1.0])),
+        ] {
+            assert_names(&Params::base().set(key, value).err(), key);
+        }
+    }
+}
