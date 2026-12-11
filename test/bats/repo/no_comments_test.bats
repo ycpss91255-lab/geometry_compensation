@@ -24,8 +24,8 @@ test_rust_files() {
 }
 
 hash_comment_lines() {
-  local files
-  mapfile -t files < <(test_hash_files)
+  local files=("$@")
+  [ "${#files[@]}" -gt 0 ] || mapfile -t files < <(test_hash_files)
   grep -nHE '^[[:space:]]*#|[[:space:]]#([[:space:]]|$)' "${files[@]}" |
     grep -vE ':1:#!' |
     grep -vE '#[[:space:]]*(SPDX-|shellcheck[[:space:]]|hadolint[[:space:]])' |
@@ -61,6 +61,33 @@ rust_comment_lines() {
   echo "${output}"
   [ "${status}" -eq 0 ]
   [ -z "${output}" ]
+}
+
+write_heredoc_fixture() {
+  printf '%s\n' \
+    'write_stub() {' \
+    "  cat >\"\$1\" <<'EOF'" \
+    '#!/usr/bin/env bash' \
+    '# stub data' \
+    'echo hi' \
+    'EOF' \
+    '}' \
+    '# explanatory comment' \
+    'write_xml() {' \
+    '  cat >"$1" <<XML' \
+    '# xml data' \
+    '<a/>' \
+    'XML' \
+    '}' >"$1"
+}
+
+@test "hash comment check skips heredoc bodies but still flags comments outside them" {
+  local fx="${BATS_TEST_TMPDIR}/heredoc.bash"
+  write_heredoc_fixture "${fx}"
+  run hash_comment_lines "${fx}"
+  echo "${output}"
+  [ "${status}" -eq 0 ]
+  [ "${output}" = "${fx}:8:# explanatory comment" ]
 }
 
 @test "test Rust helpers carry no // comments" {
