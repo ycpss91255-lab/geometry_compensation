@@ -31,9 +31,7 @@ jobs:
     if: >-
       github.event_name == 'pull_request' &&
       github.event.pull_request.base.ref == 'main' &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      !github.event.pull_request.draft &&
-      github.event.pull_request.state == 'open'
+      github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -50,6 +48,11 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
+          live=$(gh pr view "${PR}" --repo "${REPO}" --json isDraft,state \
+            --jq '"\(.isDraft) \(.state)"')
+          if [ "${live}" != "false OPEN" ]; then
+            exit 0
+          fi
           gh pr merge "${PR}" --repo "${REPO}" --merge --match-head-commit "${HEAD_SHA}"
           for issue in $(gh pr view "${PR}" --repo "${REPO}" --json closingIssuesReferences \
             --jq '.closingIssuesReferences[].number'); do
