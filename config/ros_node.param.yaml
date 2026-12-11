@@ -1,4 +1,3 @@
-# Repo default parameters of ros_node: every default lives here, not in code.
 /**:
   ros__parameters:
     topics:
@@ -6,7 +5,6 @@
         data: ~/input/data
       output:
         data: ~/output/data
-    # Between processing stages: reliable, volatile, keep last.
     qos:
       input:
         data:
@@ -21,5 +19,4 @@
           history: keep_last
           depth: 10
     processing:
-      # Put in front of every input message.
       prefix: "processed: "
