@@ -2,6 +2,7 @@
 
 setup() {
   load test_helper
+  export GH_LOG="${BATS_TEST_TMPDIR}/gh.log"
 }
 
 MAIN="${RS_SRC}/.github/workflows/main.yaml"
@@ -35,6 +36,67 @@ contains_all() {
       return 1
     fi
   done
+}
+
+merge_step() {
+  yq ".jobs.merge.steps // [] | .[] | select((.run // \"\") | test(\"gh pr merge\")) | $1" "${MAIN}"
+}
+
+subst_expr() {
+  sed -E \
+    -e 's/\$\{\{ *github\.token *\}\}/t/g' \
+    -e 's/\$\{\{ *github\.repository *\}\}/o\/r/g' \
+    -e 's/\$\{\{ *github\.event\.pull_request\.number *\}\}/42/g' \
+    -e 's/\$\{\{ *github\.event\.pull_request\.head\.sha *\}\}/abc123/g' \
+    -e 's/\$\{\{ *github\.event\.pull_request\.state *\}\}/open/g' \
+    -e "s/\\\$\\{\\{ *github\\.event\\.pull_request\\.draft *\\}\\}/${PAYLOAD_DRAFT}/g"
+}
+
+write_gh_stub() {
+  mkdir -p "$1"
+  cat >"$1/gh" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"${GH_LOG}"
+jqexpr=.
+args=("$@")
+for ((i = 0; i < ${#args[@]}; i++)); do
+  case "${args[i]}" in
+    --jq | -q) jqexpr="${args[i + 1]}" ;;
+    --jq=*) jqexpr="${args[i]#--jq=}" ;;
+  esac
+done
+merged=false
+[ "${LIVE_STATE}" = "MERGED" ] && merged=true
+api_state=open
+[ "${LIVE_STATE}" = "OPEN" ] || api_state=closed
+case "$1 $2" in
+  "pr view")
+    json=$(jq -n --argjson d "${LIVE_DRAFT}" --arg s "${LIVE_STATE}" \
+      '{isDraft: $d, state: $s, headRefOid: "abc123", closingIssuesReferences: []}')
+    ;;
+  "api "*)
+    json=$(jq -n --argjson d "${LIVE_DRAFT}" --arg s "${api_state}" --argjson m "${merged}" \
+      '{draft: $d, state: $s, merged: $m, head: {sha: "abc123"}}')
+    ;;
+  *) exit 0 ;;
+esac
+jq -r "${jqexpr}" <<<"${json}"
+EOF
+  chmod +x "$1/gh"
+}
+
+run_merge() {
+  export LIVE_DRAFT="$1" LIVE_STATE="$2" PAYLOAD_DRAFT="$3"
+  : >"${GH_LOG}"
+  local bin="${BATS_TEST_TMPDIR}/bin" script="${BATS_TEST_TMPDIR}/merge.sh" line
+  write_gh_stub "${bin}"
+  {
+    while IFS= read -r line; do
+      [ -n "${line}" ] && printf 'export %q\n' "${line}"
+    done < <(merge_step '.env // {} | to_entries | .[] | .key + "=" + .value' | subst_expr)
+    merge_step '.run' | subst_expr
+  } >"${script}"
+  PATH="${bin}:${PATH}" bash --noprofile --norc -eo pipefail "${script}"
 }
 
 @test "main.yaml has exactly the jobs gate, merge, notify" {
@@ -131,21 +193,57 @@ contains_all() {
   grep -qx gate <<<"${output}"
 }
 
-@test "merge: only for a same-repo, non-draft pull request into main" {
+@test "merge: only for a same-repo pull request into main" {
   run job_if merge
   echo "if: ${output}"
   contains_all "${output}" \
     "github.event_name == 'pull_request'" \
     "github.event.pull_request.base.ref == 'main'" \
-    "github.event.pull_request.head.repo.full_name == github.repository" \
-    "!github.event.pull_request.draft"
+    "github.event.pull_request.head.repo.full_name == github.repository"
   [[ "${output}" != *"||"* ]]
 }
 
-@test "merge: only while the pull request is still open" {
+@test "merge: job if does not gate on the event payload draft flag" {
   run job_if merge
   echo "if: ${output}"
-  contains_all "${output}" "github.event.pull_request.state == 'open'"
+  [[ "${output}" != *"pull_request.draft"* ]]
+}
+
+@test "merge: live PR draft and open -> no merge, success" {
+  run run_merge true OPEN true
+  echo "${output}"
+  echo "gh calls:"
+  cat "${GH_LOG}"
+  [ "${status}" -eq 0 ]
+  [ -z "$(grep '^pr merge' "${GH_LOG}" || true)" ]
+}
+
+@test "merge: live PR closed -> no merge, success" {
+  run run_merge false CLOSED false
+  echo "${output}"
+  echo "gh calls:"
+  cat "${GH_LOG}"
+  [ "${status}" -eq 0 ]
+  [ -z "$(grep '^pr merge' "${GH_LOG}" || true)" ]
+}
+
+@test "merge: live PR already merged -> no merge, success" {
+  run run_merge false MERGED false
+  echo "${output}"
+  echo "gh calls:"
+  cat "${GH_LOG}"
+  [ "${status}" -eq 0 ]
+  [ -z "$(grep '^pr merge' "${GH_LOG}" || true)" ]
+}
+
+@test "merge: payload says draft but live PR is ready and open -> merges the gate head sha" {
+  run run_merge false OPEN true
+  echo "${output}"
+  echo "gh calls:"
+  cat "${GH_LOG}"
+  [ "${status}" -eq 0 ]
+  grep -Eq '^pr merge 42 .*--merge( |$)' "${GH_LOG}"
+  grep -Eq '^pr merge .*--match-head-commit abc123( |$)' "${GH_LOG}"
 }
 
 @test "merge: permissions contents, pull-requests, issues, actions: write" {
