@@ -56,7 +56,8 @@ impl<F: FnMut(&str) -> Option<ParameterValue>> Reader<F> {
     fn double(&mut self, key: &str) -> Result<f64, TaskError> {
         match self.get(key)? {
             ParameterValue::Double(v) => Ok(v),
-            _ => Err(invalid(key, "expected a double")),
+            ParameterValue::Integer(v) => Ok(v as f64),
+            _ => Err(invalid(key, "expected a number")),
         }
     }
 
