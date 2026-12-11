@@ -35,6 +35,16 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         .declare_parameter::<Arc<str>>(PREFIX_PARAM)
         .mandatory()
         .map_err(|e| format!("parameter '{PREFIX_PARAM}': {e}"))?;
+    let mut task_params = Vec::new();
+    let _task = node_ros::task::from_params(|key: &str| {
+        let param = node
+            .declare_parameter::<ParameterValue>(key)
+            .mandatory()
+            .ok()?;
+        let value = param.get();
+        task_params.push(param);
+        Some(value)
+    })?;
 
     let core = Prefixer::new(&*prefix.get());
     let logger = node.logger().clone();
