@@ -1,0 +1,5 @@
+repositories:
+  vision_interfaces:
+    type: git
+    url: https://github.com/ycpss91255-lab/vision_interfaces.git
+    version: v0.2.0
