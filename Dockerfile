@@ -172,10 +172,8 @@ COPY --chown="${USER}":"${GROUP}" --chmod=0755 "${CONFIG_SRC}" "${CONFIG_DIR}"
 
 COPY Cargo.toml Cargo.lock /tmp/cargo-fetch/
 COPY core/Cargo.toml /tmp/cargo-fetch/core/
-COPY ros/Cargo.toml /tmp/cargo-fetch/ros/
-RUN mkdir -p /tmp/cargo-fetch/core/src /tmp/cargo-fetch/ros/src/bin && \
-    touch /tmp/cargo-fetch/core/src/lib.rs /tmp/cargo-fetch/ros/src/lib.rs \
-          /tmp/cargo-fetch/ros/src/main.rs /tmp/cargo-fetch/ros/src/bin/node_ready.rs && \
+RUN mkdir -p /tmp/cargo-fetch/core/src && \
+    touch /tmp/cargo-fetch/core/src/lib.rs && \
     cargo fetch --locked --manifest-path /tmp/cargo-fetch/Cargo.toml && \
     rm -rf /tmp/cargo-fetch && \
     chmod -R a+rwX "${CARGO_HOME}/registry" "${CARGO_HOME}/git"
