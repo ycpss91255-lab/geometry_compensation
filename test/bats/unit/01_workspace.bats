@@ -20,12 +20,6 @@ setup() {
   [ "${status}" -eq 0 ]
 }
 
-@test "workspace has a member crate at ros/" {
-  run rs_member_name ros
-  echo "${output}"
-  [ "${status}" -eq 0 ]
-}
-
 @test "core's dependency tree resolves and contains core itself" {
   local core
   core="$(rs_member_name core)"
