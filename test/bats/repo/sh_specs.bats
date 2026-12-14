@@ -11,11 +11,6 @@ run_spec() {
   echo "${output}"
 }
 
-@test "param default lint passes its fixtures (test/sh/param_default_lint_test.sh)" {
-  run_spec param_default_lint_test.sh
-  [ "${status}" -eq 0 ]
-}
-
 @test "README.md explains the template (test/sh/readme_test.sh)" {
   run_spec readme_test.sh
   [ "${status}" -eq 0 ]

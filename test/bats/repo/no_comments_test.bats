@@ -20,7 +20,7 @@ test_rust_files() {
     [ -L "${f}" ] && continue
     echo "${f}"
   done < <(find "${RS_SRC}/test" \( -type f -o -type l \) -name '*.rs' \
-    -not -path '*/test/fixtures/param_lint/*' -not -path '*/target/*' | sort)
+    -not -path '*/target/*' | sort)
 }
 
 hash_comment_lines() {
@@ -99,7 +99,6 @@ rust_comment_lines() {
   run test_rust_files
   echo "${output}"
   [[ "${output}" == *"/test/fixtures/topic_probe/src/main.rs"* ]]
-  [[ "${output}" != *"/param_lint/"* ]]
 }
 
 @test "test bats, shell, toml and yaml files carry no explanatory comments" {
