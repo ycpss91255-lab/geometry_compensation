@@ -22,6 +22,11 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v4.2.2
+      - name: Format check
+        run: |
+          source ./script/local/_compose.sh
+          ./script/build.sh devel
+          rs_compose_run devel ro -- 'cargo fmt --all --check'
       - name: Docker gate
         run: ./script/local/test.sh
 
