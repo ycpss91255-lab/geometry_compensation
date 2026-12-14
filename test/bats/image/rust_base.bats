@@ -46,10 +46,25 @@ setup_file() {
   [ -z "${output}" ]
 }
 
-@test "rust-base is ROS 2 Humble" {
+@test "rust-base has no ROS environment (no ROS_DISTRO in Config.Env)" {
   run docker image inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "${RUST_BASE_TAG}"
+  echo "${output}"
   [ "${status}" -eq 0 ]
-  grep -qx 'ROS_DISTRO=humble' <<<"${output}"
+  ! grep -q '^ROS_DISTRO=' <<<"${output}"
+}
+
+@test "rust-base has no /opt/ros and no /opt/interfaces" {
+  run rs_in "${RUST_BASE_TAG}" -- 'ls -d /opt/ros /opt/interfaces 2>/dev/null; true'
+  echo "found: ${output:-<none>}"
+  [ "${status}" -eq 0 ]
+  [ -z "${output}" ]
+}
+
+@test "rust-base has no colcon, ros2 or cargo-ament-build" {
+  run rs_in "${RUST_BASE_TAG}" -- 'command -v colcon ros2 cargo-ament-build; true'
+  echo "found: ${output:-<none>}"
+  [ "${status}" -eq 0 ]
+  [ -z "${output}" ]
 }
 
 @test "rust-base has cargo and rustc 1.85" {
@@ -60,31 +75,22 @@ setup_file() {
   [[ "${output}" == *"rustc 1.85"* ]]
 }
 
-@test "rust-base has rosidl_generator_rs" {
-  run rs_in "${RUST_BASE_TAG}" -- 'ros2 pkg prefix rosidl_generator_rs'
+@test "rust-base has rustfmt and clippy" {
+  run rs_in "${RUST_BASE_TAG}" -- 'cargo fmt --version && cargo clippy --version'
   echo "${output}"
   [ "${status}" -eq 0 ]
 }
 
-@test "rust-base: colcon recognises ament_cargo packages (colcon-ros-cargo)" {
+@test "rust-base: cargo test runs a crate's tests" {
   # shellcheck disable=SC2016 # expanded in the container
   run rs_in "${RUST_BASE_TAG}" -- '
-    d="$(mktemp -d)" && mkdir -p "${d}/p/src" &&
-    printf "%s\n" "<?xml version=\"1.0\"?>" "<package format=\"3\"><name>p</name><version>0.0.0</version>" \
-      "<description>d</description><maintainer email=\"m@example.com\">m</maintainer><license>x</license>" \
-      "<export><build_type>ament_cargo</build_type></export></package>" >"${d}/p/package.xml" &&
-    printf "[package]\nname = \"p\"\nversion = \"0.0.0\"\nedition = \"2021\"\n" >"${d}/p/Cargo.toml" &&
-    touch "${d}/p/src/main.rs" &&
-    cd "${d}" && colcon list --base-paths "${d}"'
+    d="$(mktemp -d)" && mkdir -p "${d}/src" &&
+    printf "[package]\nname = \"probe\"\nversion = \"0.0.0\"\nedition = \"2021\"\n" >"${d}/Cargo.toml" &&
+    echo "#[test] fn probe_runs() { assert_eq!(1 + 1, 2); }" >"${d}/src/lib.rs" &&
+    CARGO_TARGET_DIR="${d}/target" cargo test --offline --manifest-path "${d}/Cargo.toml"'
   echo "${output}"
   [ "${status}" -eq 0 ]
-  grep -E '^p[[:space:]].*\(ament_cargo\)' <<<"${output}"
-}
-
-@test "rust-base has cargo-ament-build (what colcon-ros-cargo invokes)" {
-  run rs_in "${RUST_BASE_TAG}" -- 'cargo ament-build --help'
-  echo "${output}"
-  [ "${status}" -eq 0 ]
+  [[ "${output}" == *"test probe_runs ... ok"* ]]
 }
 
 @test "rust-base: any uid can write the Cargo registry under CARGO_HOME" {

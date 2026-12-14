@@ -54,14 +54,14 @@ need_in '目錄結構' 'core/' 'test/'
 
 need_in '開發' 'just build' 'just test' 'just lint' 'Docker'
 
-need_in '共用映像' \
-	'ghcr.io/ycpss91255-lab/ros_node-rs:main-rust-base' \
-	'<tag>-rust-base' \
-	'source /opt/ros/humble/setup.bash' \
-	'base#2590' \
-	'setup.toml' \
-	'build_args' \
-	'APT_MIRROR_UBUNTU=archive.ubuntu.com'
+if has_heading '共用映像'; then
+	fail "$DOC still has the ROS shared-image section '## 共用映像'"
+fi
+for pat in '/opt/ros' 'ROS 2 Humble' 'ros:humble' 'colcon' 'rosidl' 'ament'; do
+	if grep -qF "$pat" "$DOC"; then
+		fail "$DOC still mentions the ROS toolchain ('$pat'): $(grep -nF "$pat" "$DOC" | head -n 3)"
+	fi
+done
 
 for pat in '/home/' '/Users/' '/root/'; do
 	if grep -qF "$pat" "$DOC"; then

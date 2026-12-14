@@ -35,3 +35,29 @@ core_dependency_names() {
   [ "${status}" -eq 0 ]
   ! grep -qxE 'rclrs|ros-env|ros_env|vision_interfaces' <<<"${output}"
 }
+
+@test "repo has no config/ directory" {
+  [ ! -e "${RS_SRC}/config" ]
+}
+
+@test "setup.toml BASE_IMAGE is not a ROS image" {
+  run yq -p toml -o yaml \
+    '[.build.args[] | select(.key == "BASE_IMAGE") | .value] | .[0] // ""' \
+    "${RS_SRC}/setup.toml"
+  echo "BASE_IMAGE=${output}"
+  [ "${status}" -eq 0 ]
+  [ -n "${output}" ]
+  ! grep -qiE '(^|/)ros[:-]|humble' <<<"${output}"
+}
+
+@test "Dockerfile installs no ROS toolchain" {
+  run grep -nEi 'ROS_DISTRO|/opt/ros|/opt/interfaces|colcon|rosidl|ament' "${RS_SRC}/Dockerfile"
+  echo "${output:-<none>}"
+  [ -z "${output}" ]
+}
+
+@test "script/local does not source a ROS environment" {
+  run grep -rnE 'ROS_DISTRO|/opt/ros' "${RS_SRC}/script/local"
+  echo "${output:-<none>}"
+  [ -z "${output}" ]
+}
