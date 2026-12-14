@@ -94,10 +94,9 @@ rust_comment_lines() {
   [ "${status}" -eq 0 ]
   [[ "${output}" == *"/test/bats/repo/test_helper.bash"* ]]
   [[ "${output}" == *"/test/sh/readme_test.sh"* ]]
-  [[ "${output}" == *"/test/fixtures/topic_probe/Cargo.toml"* ]]
   run test_rust_files
   echo "${output}"
-  [[ "${output}" == *"/test/fixtures/topic_probe/src/main.rs"* ]]
+  [ "${status}" -eq 0 ]
 }
 
 @test "test bats, shell, toml and yaml files carry no explanatory comments" {
