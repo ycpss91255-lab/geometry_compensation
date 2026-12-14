@@ -11,9 +11,7 @@ config_scope_files() {
     "${RS_SRC}/justfile" \
     "${RS_SRC}/Cargo.toml" \
     "${RS_SRC}/setup.toml" \
-    "${RS_SRC}"/ros/*.toml \
-    "${RS_SRC}"/config/*.yaml \
-    "${RS_SRC}"/ros/*.yaml; do
+    "${RS_SRC}"/config/*.yaml; do
     [ -f "${f}" ] || continue
     [ -L "${f}" ] && continue
     echo "${f}"
@@ -35,8 +33,6 @@ comment_lines() {
   [ "${status}" -eq 0 ]
   [[ "${output}" == *"/Cargo.toml"* ]]
   [[ "${output}" == *"/setup.toml"* ]]
-  [[ "${output}" == *"/ros/Cargo.toml"* ]]
-  [[ "${output}" == *"/config/ros_node.param.yaml"* ]]
   [[ "${output}" == *"/.github/workflows/main.yaml"* ]]
   [[ "${output}" != *"/.hadolint.yaml"* ]]
   [[ "${output}" != *"${RS_SRC}/justfile"* ]]

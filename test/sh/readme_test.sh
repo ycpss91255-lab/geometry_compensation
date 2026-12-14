@@ -1,7 +1,6 @@
 #!/bin/sh
 
 DOC="${DOC:-README.md}"
-. ./test/package_names.sh
 failures=0
 
 fail() {
@@ -48,38 +47,12 @@ fi
 
 need_in '從範本建立 node repo' \
 	'Use this template' \
-	"$PKG" \
-	'ros_node' \
-	'config/ros_node.param.yaml' \
-	'schema/ros_node.schema.json' \
-	'launch/ros_node.launch.xml' \
-	'ros/share/config' \
-	'symlink' \
+	'node_core' \
 	'just test'
 
-need_in '目錄結構' \
-	'core/' 'ros/' 'config/' 'schema/' 'launch/' 'test/' 'doc/node-spec.md'
+need_in '目錄結構' 'core/' 'test/'
 
 need_in '開發' 'just build' 'just test' 'just lint' 'Docker'
-
-need_in '執行' \
-	"ros2 launch $PKG ros_node.launch.xml" \
-	'deploy_param_file' \
-	'-p' \
-	'topics.input.' \
-	'topics.output.' \
-	'qos.' \
-	'node_ready' \
-	'healthcheck'
-if has_heading '執行'; then
-	run_body=$(section '執行')
-	printf '%s\n' "$run_body" | grep -F '<' | grep -F -- '-p' | grep -qE '部署' ||
-		fail "section '## 執行' has no line giving the layer order (repo file < 部署 < -p)"
-	printf '%s\n' "$run_body" |
-		awk '/^[[:space:]]*```toml/ { inblk = 1; next } /^[[:space:]]*```/ { inblk = 0 } inblk' |
-		grep -E '^[[:space:]]*test[[:space:]]*=' | grep -qF 'node_ready' ||
-		fail "section '## 執行' has no toml block with a 'test = [... node_ready ...]' healthcheck line"
-fi
 
 need_in '共用映像' \
 	'ghcr.io/ycpss91255-lab/ros_node-rs:main-rust-base' \
@@ -89,13 +62,6 @@ need_in '共用映像' \
 	'setup.toml' \
 	'build_args' \
 	'APT_MIRROR_UBUNTU=archive.ubuntu.com'
-
-need_in '介面套件' 'vision_interfaces' 'v0.1.0' 'colcon' 'use ros_env::vision_interfaces;'
-
-need_in 'QoS 注意事項' 'SensorDataQoS'
-
-grep -qE '\]\((\./)?doc/node-spec\.md(#[^)]*)?\)' "$DOC" ||
-	fail "no markdown link to doc/node-spec.md"
 
 for pat in '/home/' '/Users/' '/root/'; do
 	if grep -qF "$pat" "$DOC"; then

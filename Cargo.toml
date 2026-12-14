@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["core", "ros"]
+members = ["core"]
 
 [workspace.package]
 version = "0.1.0"
@@ -11,7 +11,4 @@ publish = false
 
 [workspace.dependencies]
 node_core = { path = "core" }
-rclrs = "0.8"
-libc = "0.2"
 log = { version = "0.4", features = ["std"] }
-ros-env = "0.3"
