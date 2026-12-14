@@ -1,4 +1,4 @@
-ARG BASE_IMAGE="ubuntu:24.04"
+ARG BASE_IMAGE="ubuntu:22.04"
 ARG TEST_TOOLS_IMAGE
 
 # hadolint ignore=DL3006
