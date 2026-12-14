@@ -101,28 +101,11 @@ ENV CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS="fallback"
 
 ENTRYPOINT []
 
-FROM rust-base AS interfaces
-
-SHELL ["/bin/bash", "-x", "-euo", "pipefail", "-c"]
-
-COPY interfaces.repos /tmp/interfaces/interfaces.repos
-RUN mkdir -p /tmp/interfaces/src /opt/interfaces && \
-    vcs import --shallow --input /tmp/interfaces/interfaces.repos /tmp/interfaces/src && \
-    set +u && source "/opt/ros/${ROS_DISTRO}/setup.bash" && set -u && \
-    COLCON_LOG_PATH=/tmp/interfaces/log colcon build \
-        --base-paths /tmp/interfaces/src \
-        --build-base /tmp/interfaces/build \
-        --install-base /opt/interfaces/install \
-        --event-handlers console_direct+ && \
-    rm -rf /tmp/interfaces
-
 FROM rust-base AS devel-base
 
 ARG DEBIAN_FRONTEND=noninteractive
 
 SHELL ["/bin/bash", "-x", "-euo", "pipefail", "-c"]
-
-COPY --from=interfaces /opt/interfaces/install /opt/interfaces/install
 
 ARG USER_NAME="user"
 ARG USER_GID=1000
