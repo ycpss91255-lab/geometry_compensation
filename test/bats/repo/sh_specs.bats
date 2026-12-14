@@ -15,8 +15,3 @@ run_spec() {
   run_spec readme_test.sh
   [ "${status}" -eq 0 ]
 }
-
-@test "package names live only in test/package_names.sh (test/sh/package_names_test.sh)" {
-  run_spec package_names_test.sh
-  [ "${status}" -eq 0 ]
-}

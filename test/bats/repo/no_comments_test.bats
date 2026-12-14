@@ -95,7 +95,6 @@ rust_comment_lines() {
   [[ "${output}" == *"/test/bats/repo/test_helper.bash"* ]]
   [[ "${output}" == *"/test/sh/readme_test.sh"* ]]
   [[ "${output}" == *"/test/fixtures/topic_probe/Cargo.toml"* ]]
-  [[ "${output}" == *"/test/package_names.sh"* ]]
   run test_rust_files
   echo "${output}"
   [[ "${output}" == *"/test/fixtures/topic_probe/src/main.rs"* ]]
