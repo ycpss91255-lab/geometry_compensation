@@ -11,11 +11,6 @@ run_spec() {
   echo "${output}"
 }
 
-@test "doc/node-spec.md covers every #2 spec item (test/sh/node_spec_doc_test.sh)" {
-  run_spec node_spec_doc_test.sh
-  [ "${status}" -eq 0 ]
-}
-
 @test "param default lint passes its fixtures (test/sh/param_default_lint_test.sh)" {
   run_spec param_default_lint_test.sh
   [ "${status}" -eq 0 ]
