@@ -27,6 +27,11 @@ jobs:
           source ./script/local/_compose.sh
           ./script/build.sh devel
           rs_compose_run devel ro -- 'cargo fmt --all --check'
+      - name: Clippy
+        run: |
+          source ./script/local/_compose.sh
+          ./script/build.sh devel
+          rs_compose_run devel ro -- 'cargo clippy --workspace --all-targets --locked -- -D warnings'
       - name: Docker gate
         run: ./script/local/test.sh
 
