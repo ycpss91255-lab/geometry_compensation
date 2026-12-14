@@ -2,8 +2,8 @@
 
 load test_helper
 
-RUST_BASE_TAG="${RS_SPEC_REPO}:rust-base"
-DEVEL_TAG="${RS_SPEC_REPO}:devel-foreign-host"
+RUST_BASE_TAG="$(rs_spec_tag rust-base)"
+DEVEL_TAG="$(rs_spec_tag devel-foreign-host)"
 
 setup_file() {
   rs_build_once rust-base "${RUST_BASE_TAG}"

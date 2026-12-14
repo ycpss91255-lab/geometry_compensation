@@ -38,6 +38,17 @@ contains_all() {
   done
 }
 
+gate_resolved() {
+  local text f
+  text="$(yq '.jobs.gate.steps // [] | .[] | (.run // "")' "${MAIN}")"
+  printf '%s\n' "${text}"
+  for f in $(grep -oE '\./script/[A-Za-z0-9_./-]+\.sh' <<<"${text}" | sort -u); do
+    if [ -f "${RS_SRC}/${f#./}" ]; then
+      cat "${RS_SRC}/${f#./}"
+    fi
+  done
+}
+
 merge_step() {
   yq ".jobs.merge.steps // [] | .[] | select((.run // \"\") | test(\"gh pr merge\")) | $1" "${MAIN}"
 }
@@ -185,6 +196,12 @@ run_merge() {
   echo "checkout step=${co} gate step=${gate}"
   [ "${co}" -ge 0 ]
   [ "${gate}" -gt "${co}" ]
+}
+
+@test "gate: runs cargo fmt --all --check in the devel image, as just lint does" {
+  run gate_resolved
+  echo "${output}"
+  contains_all "${output}" "./script/build.sh devel" "rs_compose_run devel" "cargo fmt --all --check"
 }
 
 @test "merge: needs gate" {
