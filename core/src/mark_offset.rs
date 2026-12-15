@@ -467,3 +467,21 @@ pub fn compute(
         reason,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::pixel_index;
+
+    #[test]
+    fn pixel_index_at_u32_max() {
+        let expected = usize::try_from(u32::MAX).ok();
+        assert_eq!(pixel_index(65_536, 65_535, 65_535), expected);
+    }
+
+    #[test]
+    fn pixel_index_one_past_u32_max() {
+        let expected = usize::try_from(1_u64 << 32).ok();
+        assert_eq!(pixel_index(65_536, 0, 65_536), expected);
+        assert_eq!(pixel_index(u32::MAX, 1, 1), expected);
+    }
+}
