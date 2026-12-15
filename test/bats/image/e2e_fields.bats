@@ -55,11 +55,13 @@ import re
 import sys
 
 fields = ("dx", "dy", "dz", "scale_m_per_px", "feature_row_px", "feature_col_px")
+scale_a = 0.02 / 3
+scale_b = 0.02 / 5
 marks = {
-    "optical.mark_a": (0.02, -0.01, "NaN", 0.01, 2, 6),
-    "body.mark_a": ("NaN", -0.02, 0.01, 0.01, 2, 6),
-    "body.mark_b": ("NaN", 0.015, -0.005, 0.005, 4, 1),
-    "single_row.mark_a": ("NaN", "NaN", "NaN", "NaN", 1, 6),
+    "optical.mark_a": (2 * scale_a, -scale_a, "NaN", scale_a, 2, 6),
+    "body.mark_a": ("NaN", -2 * scale_a, scale_a, scale_a, 2, 6),
+    "body.mark_b": ("NaN", 3 * scale_b, -scale_b, scale_b, 4, 1),
+    "single_row.mark_a": ("NaN", "NaN", "NaN", 0.02, 1, 6),
 }
 wanted = {
     "optical.status": "OK",
@@ -101,11 +103,11 @@ check_mismatch() {
 }
 
 @test "just e2e rejects a finite mark_b value when NaN is expected" {
-  check_mismatch body.mark_b.dy NaN 0.015
+  check_mismatch body.mark_b.dy NaN 0.012
 }
 
-@test "just e2e rejects a NaN scale when a finite value is expected" {
-  check_mismatch single_row.mark_a.scale_m_per_px 1 NaN
+@test "just e2e rejects a NaN offset when a finite value is expected" {
+  check_mismatch single_row.mark_a.dx 1 NaN
 }
 
 @test "just e2e rejects an incorrect overall status" {
