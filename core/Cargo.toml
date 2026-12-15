@@ -1,5 +1,5 @@
 [package]
-name = "node_core"
+name = "geometry_compensation_core"
 description = "Node logic in pure Rust: no ROS dependency, testable without a ROS environment."
 version.workspace = true
 edition.workspace = true

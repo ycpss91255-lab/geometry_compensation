@@ -1,4 +1,4 @@
-use node_core::mark_offset::{
+use geometry_compensation_core::mark_offset::{
     compute, ColFeature, ComputeError, Feature, InstanceSelect, MarkResult, MarkSettings, Mask,
     Outcome, OutputFrame, Roi, RowFeature, Scale, ScaleSource, Settings, Status, Target,
 };
