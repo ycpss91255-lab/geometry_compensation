@@ -5,6 +5,9 @@ use geometry_compensation_core::mark_offset::{
 
 const W: u32 = 1280;
 const H: u32 = 960;
+const MARK_SCALE: f64 = 0.1 / 51.0;
+const MARK_DX: f64 = 50.0 * MARK_SCALE;
+const MARK_DY: f64 = -10.0 * MARK_SCALE;
 const EPS: f64 = 1e-9;
 
 fn approx(got: f64, want: f64) {
@@ -122,12 +125,12 @@ fn check_both(
 #[test]
 fn mark_above_target_center_feature() {
     let s = settings_a(mark_settings());
-    let (opt, body) = check_both(&s, &[mark()], None, 0, 0.1, -0.02);
-    approx(body.marks[0].dz, 0.02);
-    approx(body.marks[0].dy, -0.1);
+    let (opt, body) = check_both(&s, &[mark()], None, 0, MARK_DX, MARK_DY);
+    approx(body.marks[0].dz, -MARK_DY);
+    approx(body.marks[0].dy, -MARK_DX);
     assert_eq!(opt.reason, "");
     let m = &opt.marks[0];
-    approx(m.scale_m_per_px, 0.002);
+    approx(m.scale_m_per_px, MARK_SCALE);
     approx(m.feature_row_px, 405.0);
     approx(m.feature_col_px, 750.0);
 }
@@ -136,23 +139,30 @@ fn mark_above_target_center_feature() {
 fn offset_y_opt_is_added_in_optical() {
     let mut a = mark_settings();
     a.target.offset_y_opt_m = 0.01;
-    let (_, body) = check_both(&settings_a(a), &[mark()], None, 0, 0.1, -0.01);
-    approx(body.marks[0].dz, 0.01);
+    let (_, body) = check_both(&settings_a(a), &[mark()], None, 0, MARK_DX, MARK_DY + 0.01);
+    approx(body.marks[0].dz, -MARK_DY - 0.01);
 }
 
 #[test]
 fn offset_x_opt_is_added_in_optical() {
     let mut a = mark_settings();
     a.target.offset_x_opt_m = -0.05;
-    let (_, body) = check_both(&settings_a(a), &[mark()], None, 0, 0.05, -0.02);
-    approx(body.marks[0].dy, -0.05);
+    let (_, body) = check_both(&settings_a(a), &[mark()], None, 0, MARK_DX - 0.05, MARK_DY);
+    approx(body.marks[0].dy, -MARK_DX + 0.05);
 }
 
 #[test]
 fn row_feature_bbox_top() {
     let mut a = mark_settings();
     a.feature.row = RowFeature::BboxTop;
-    let (opt, _) = check_both(&settings_a(a), &[mark()], None, 0, 0.1, -0.07);
+    let (opt, _) = check_both(
+        &settings_a(a),
+        &[mark()],
+        None,
+        0,
+        MARK_DX,
+        -35.0 * MARK_SCALE,
+    );
     approx(opt.marks[0].feature_row_px, 380.0);
 }
 
@@ -160,7 +170,14 @@ fn row_feature_bbox_top() {
 fn row_feature_bbox_bottom() {
     let mut a = mark_settings();
     a.feature.row = RowFeature::BboxBottom;
-    let (opt, _) = check_both(&settings_a(a), &[mark()], None, 0, 0.1, 0.03);
+    let (opt, _) = check_both(
+        &settings_a(a),
+        &[mark()],
+        None,
+        0,
+        MARK_DX,
+        15.0 * MARK_SCALE,
+    );
     approx(opt.marks[0].feature_row_px, 430.0);
 }
 
@@ -169,10 +186,17 @@ fn col_feature_bbox_left_and_right() {
     let mut a = mark_settings();
     a.target.col_px = 650.0;
     a.feature.col = ColFeature::BboxLeft;
-    let (opt, _) = check_both(&settings_a(a.clone()), &[mark()], None, 0, 0.1, -0.02);
+    let (opt, _) = check_both(&settings_a(a.clone()), &[mark()], None, 0, MARK_DX, MARK_DY);
     approx(opt.marks[0].feature_col_px, 700.0);
     a.feature.col = ColFeature::BboxRight;
-    let (opt, _) = check_both(&settings_a(a), &[mark()], None, 0, 0.3, -0.02);
+    let (opt, _) = check_both(
+        &settings_a(a),
+        &[mark()],
+        None,
+        0,
+        150.0 * MARK_SCALE,
+        MARK_DY,
+    );
     approx(opt.marks[0].feature_col_px, 800.0);
 }
 
@@ -193,15 +217,40 @@ fn centroid_is_the_mean_foreground_row_and_column_not_the_bbox_center() {
         &[m],
         None,
         0,
-        0.002 * (u - 700.0),
-        0.002 * (v - 415.0),
+        MARK_SCALE * (u - 700.0),
+        MARK_SCALE * (v - 415.0),
     );
     approx(opt.marks[0].feature_row_px, v);
     approx(opt.marks[0].feature_col_px, u);
 }
 
 #[test]
+fn known_height_counts_ten_rows_including_both_endpoints() {
+    let mut a = mark_settings();
+    a.min_extent_px = 5;
+    let m = rect(700, 800, 400, 409);
+    let (opt, _) = check_both(&settings_a(a), &[m], None, 0, 0.5, -0.105);
+    approx(opt.marks[0].scale_m_per_px, 0.01);
+}
+
+#[test]
+fn known_width_counts_ten_columns_including_both_endpoints() {
+    let mut a = mark_settings();
+    a.min_extent_px = 5;
+    a.scale = Scale {
+        source: ScaleSource::KnownWidth,
+        known_height_m: None,
+        known_width_m: Some(0.1),
+        fixed_m_per_px: None,
+    };
+    let m = rect(700, 709, 380, 430);
+    let (opt, _) = check_both(&settings_a(a), &[m], None, 0, 0.045, -0.1);
+    approx(opt.marks[0].scale_m_per_px, 0.01);
+}
+
+#[test]
 fn scale_known_width() {
+    let scale = 0.2 / 101.0;
     let mut a = mark_settings();
     a.scale = Scale {
         source: ScaleSource::KnownWidth,
@@ -209,8 +258,15 @@ fn scale_known_width() {
         known_width_m: Some(0.2),
         fixed_m_per_px: None,
     };
-    let (opt, _) = check_both(&settings_a(a), &[mark()], None, 0, 0.1, -0.02);
-    approx(opt.marks[0].scale_m_per_px, 0.002);
+    let (opt, _) = check_both(
+        &settings_a(a),
+        &[mark()],
+        None,
+        0,
+        50.0 * scale,
+        -10.0 * scale,
+    );
+    approx(opt.marks[0].scale_m_per_px, scale);
 }
 
 #[test]
@@ -229,8 +285,16 @@ fn scale_fixed() {
 #[test]
 fn scale_known_height_follows_the_mask_size() {
     let m = rect(700, 900, 350, 430);
-    let (opt, _) = check_both(&settings_a(mark_settings()), &[m], None, 0, 0.125, -0.03125);
-    approx(opt.marks[0].scale_m_per_px, 0.00125);
+    let scale = 0.1 / 81.0;
+    let (opt, _) = check_both(
+        &settings_a(mark_settings()),
+        &[m],
+        None,
+        0,
+        100.0 * scale,
+        -25.0 * scale,
+    );
+    approx(opt.marks[0].scale_m_per_px, scale);
 }
 
 #[test]
@@ -248,11 +312,18 @@ fn mark_b_with_scale_from_mark_a() {
         mark_a: mark_settings(),
         mark_b: b,
     };
-    let (opt, body) = check_both(&s, &[mark()], some(&[mark_b_mask()]), 1, 0.1, 0.018);
+    let (opt, body) = check_both(
+        &s,
+        &[mark()],
+        some(&[mark_b_mask()]),
+        1,
+        MARK_DX,
+        9.0 * MARK_SCALE,
+    );
     assert_eq!(opt.marks.len(), 2, "one result per enabled mark");
-    approx(opt.marks[1].scale_m_per_px, 0.002);
-    approx(body.marks[1].dz, -0.018);
-    approx(opt.marks[0].dy, -0.02);
+    approx(opt.marks[1].scale_m_per_px, MARK_SCALE);
+    approx(body.marks[1].dz, -9.0 * MARK_SCALE);
+    approx(opt.marks[0].dy, MARK_DY);
 }
 
 #[test]
@@ -260,12 +331,20 @@ fn mark_b_with_its_own_scale() {
     let mut b = mark_settings();
     b.target.row_px = 230.0;
     b.scale.known_height_m = Some(0.15);
+    let scale = 0.15 / 51.0;
     let s = Settings {
         mark_a: mark_settings(),
         mark_b: b,
     };
-    let (opt, _) = check_both(&s, &[mark()], some(&[mark_b_mask()]), 1, 0.15, -0.015);
-    approx(opt.marks[1].scale_m_per_px, 0.003);
+    let (opt, _) = check_both(
+        &s,
+        &[mark()],
+        some(&[mark_b_mask()]),
+        1,
+        50.0 * scale,
+        -5.0 * scale,
+    );
+    approx(opt.marks[1].scale_m_per_px, scale);
 }
 
 fn legacy_target_term(h_m: f64, h_px: f64, v_c: f64, v_ref: f64, b: f64) -> f64 {
@@ -282,9 +361,9 @@ fn legacy_target_term_is_dy_opt_and_minus_body_dz() {
     let mut a = mark_settings();
     a.target.row_px = v_ref;
     a.target.offset_y_opt_m = b;
-    let want = legacy_target_term(h_m, 50.0, 405.0, v_ref, b);
-    approx(want, 0.015);
-    let (opt, body) = check_both(&settings_a(a), &[mark()], None, 0, 0.1, want);
+    let want = legacy_target_term(h_m, 51.0, 405.0, v_ref, b);
+    approx(want, MARK_DY + b);
+    let (opt, body) = check_both(&settings_a(a), &[mark()], None, 0, MARK_DX, want);
     approx(opt.marks[0].dy, want);
     approx(body.marks[0].dz, -want);
 }
@@ -321,7 +400,7 @@ fn foreground_outside_the_roi_does_not_count_and_pixels_stay_full_image() {
     paint(&mut px, 700, 800, 99, 99);
     paint(&mut px, 700, 800, 600, 600);
     let m = Mask::new(W, H, px).unwrap();
-    let (opt, _) = check_both(&settings_a(a), &[m], None, 0, 0.1, -0.02);
+    let (opt, _) = check_both(&settings_a(a), &[m], None, 0, MARK_DX, MARK_DY);
     approx(opt.marks[0].feature_row_px, 405.0);
     approx(opt.marks[0].feature_col_px, 750.0);
 }
@@ -347,7 +426,14 @@ fn any_non_zero_pixel_is_foreground() {
         }
     }
     let m = Mask::new(W, H, px).unwrap();
-    check_both(&settings_a(mark_settings()), &[m], None, 0, 0.1, -0.02);
+    check_both(
+        &settings_a(mark_settings()),
+        &[m],
+        None,
+        0,
+        MARK_DX,
+        MARK_DY,
+    );
 }
 
 #[test]
@@ -368,7 +454,7 @@ fn union_takes_the_bbox_of_all_instances() {
     assert_eq!(opt.status, Status::Ok);
     approx(opt.marks[0].feature_row_px, 365.0);
     approx(opt.marks[0].feature_col_px, 855.0);
-    approx(opt.marks[0].scale_m_per_px, 0.1 / 130.0);
+    approx(opt.marks[0].scale_m_per_px, 0.1 / 131.0);
 }
 
 #[test]
@@ -378,7 +464,7 @@ fn largest_takes_the_instance_with_the_largest_area_inside_the_roi() {
     let big = rect(700, 800, 380, 430);
     let small = rect(1000, 1030, 300, 330);
     for masks in [[small.clone(), big.clone()], [big.clone(), small.clone()]] {
-        check_both(&settings_a(a.clone()), &masks, None, 0, 0.1, -0.02);
+        check_both(&settings_a(a.clone()), &masks, None, 0, MARK_DX, MARK_DY);
     }
 }
 
@@ -399,30 +485,26 @@ fn largest_counts_area_inside_the_roi_only() {
         &[mostly_outside, mark()],
         None,
         0,
-        0.1,
-        -0.02,
+        MARK_DX,
+        MARK_DY,
     );
 }
 
-fn assert_too_small_with_nan_scale(a: MarkSettings, mask: Mask) {
+fn assert_too_small_with_scale(a: MarkSettings, mask: Mask, scale: f64) {
     let r = run(&settings_a(a), OutputFrame::Optical, &[mask], None);
     assert_eq!(r.status, Status::MarkATooSmall);
     let x = &r.marks[0];
     assert!(x.dx.is_nan() && x.dy.is_nan() && x.dz.is_nan());
-    assert!(
-        x.scale_m_per_px.is_nan(),
-        "scale_m_per_px = {}, want NaN",
-        x.scale_m_per_px
-    );
+    approx(x.scale_m_per_px, scale);
 }
 
 #[test]
-fn single_row_with_known_height_has_nan_scale() {
-    assert_too_small_with_nan_scale(mark_settings(), rect(700, 800, 380, 380));
+fn single_row_with_known_height_uses_one_pixel_for_scale() {
+    assert_too_small_with_scale(mark_settings(), rect(700, 800, 380, 380), 0.1);
 }
 
 #[test]
-fn single_column_with_known_width_has_nan_scale() {
+fn single_column_with_known_width_uses_one_pixel_for_scale() {
     let mut a = mark_settings();
     a.scale = Scale {
         source: ScaleSource::KnownWidth,
@@ -430,12 +512,21 @@ fn single_column_with_known_width_has_nan_scale() {
         known_width_m: Some(0.2),
         fixed_m_per_px: None,
     };
-    assert_too_small_with_nan_scale(a, rect(700, 700, 380, 430));
+    assert_too_small_with_scale(a, rect(700, 700, 380, 430), 0.2);
+}
+
+#[test]
+fn single_pixel_is_valid_when_min_extent_is_zero() {
+    let mut a = mark_settings();
+    a.min_extent_px = 0;
+    let m = rect(701, 701, 414, 414);
+    let (opt, _) = check_both(&settings_a(a), &[m], None, 0, 0.1, -0.1);
+    approx(opt.marks[0].scale_m_per_px, 0.1);
 }
 
 #[test]
 fn bbox_height_equal_to_min_extent_is_too_small() {
-    let m = rect(700, 800, 380, 400);
+    let m = rect(700, 800, 380, 399);
     for frame in [OutputFrame::Optical, OutputFrame::Body] {
         let r = run(&settings_a(mark_settings()), frame, &[m.clone()], None);
         assert_eq!(r.status, Status::MarkATooSmall);
@@ -447,7 +538,7 @@ fn bbox_height_equal_to_min_extent_is_too_small() {
 
 #[test]
 fn bbox_height_one_above_min_extent_is_valid() {
-    let m = rect(700, 800, 380, 401);
+    let m = rect(700, 800, 380, 400);
     let s = 0.1 / 21.0;
     check_both(
         &settings_a(mark_settings()),
@@ -455,18 +546,22 @@ fn bbox_height_one_above_min_extent_is_valid() {
         None,
         0,
         s * (750.0 - 700.0),
-        s * (390.5 - 415.0),
+        s * (390.0 - 415.0),
     );
 }
 
 #[test]
 fn bbox_width_equal_to_min_extent_is_too_small() {
-    let m = rect(700, 720, 380, 430);
+    let m = rect(700, 719, 380, 430);
     let r = run(&settings_a(mark_settings()), OutputFrame::Body, &[m], None);
     assert_eq!(r.status, Status::MarkATooSmall);
     let x = &r.marks[0];
     assert!(x.dx.is_nan() && x.dy.is_nan() && x.dz.is_nan());
-    let ok = rect(700, 721, 380, 430);
+}
+
+#[test]
+fn bbox_width_one_above_min_extent_is_valid() {
+    let ok = rect(700, 720, 380, 430);
     let r = run(&settings_a(mark_settings()), OutputFrame::Body, &[ok], None);
     assert_eq!(r.status, Status::Ok);
 }
@@ -483,18 +578,18 @@ fn mark_b_height_edge() {
         &s,
         OutputFrame::Body,
         &[mark()],
-        some(&[rect(700, 800, 160, 180)]),
+        some(&[rect(700, 800, 161, 180)]),
     );
     assert_eq!(small.status, Status::MarkBTooSmall);
     assert!(!small.reason.is_empty());
     let x = &small.marks[1];
     assert!(x.dx.is_nan() && x.dy.is_nan() && x.dz.is_nan());
-    approx(small.marks[0].dz, 0.02);
+    approx(small.marks[0].dz, -MARK_DY);
     let ok = run(
         &s,
         OutputFrame::Body,
         &[mark()],
-        some(&[rect(700, 800, 159, 180)]),
+        some(&[rect(700, 800, 160, 180)]),
     );
     assert_eq!(ok.status, Status::Ok);
 }
@@ -542,7 +637,7 @@ fn mark_b_not_found_when_enabled() {
         assert!(!r.reason.is_empty());
         assert_eq!(r.marks.len(), 2);
         assert_all_nan(&r.marks[1]);
-        approx(r.marks[0].dz, 0.02);
+        approx(r.marks[0].dz, -MARK_DY);
     }
 }
 
@@ -596,8 +691,8 @@ fn mark_b_with_its_own_scale_stays_valid_when_mark_a_fails() {
     let r = run(&s, OutputFrame::Optical, &[empty()], some(&[mark()]));
     assert_eq!(r.status, Status::MarkANotFound);
     assert_all_nan(&r.marks[0]);
-    approx(r.marks[1].dx, 0.1);
-    approx(r.marks[1].dy, -0.02);
+    approx(r.marks[1].dx, MARK_DX);
+    approx(r.marks[1].dy, MARK_DY);
 }
 
 #[test]
@@ -655,7 +750,14 @@ fn body_axes_point_left_and_up() {
     let mut a = mark_settings();
     a.target.row_px = 395.0;
     a.target.col_px = 760.0;
-    let (opt, body) = check_both(&settings_a(a), &[mark()], None, 0, -0.02, 0.02);
+    let (opt, body) = check_both(
+        &settings_a(a),
+        &[mark()],
+        None,
+        0,
+        -10.0 * MARK_SCALE,
+        10.0 * MARK_SCALE,
+    );
     assert!(opt.marks[0].dy > 0.0 && opt.marks[0].dx < 0.0);
     assert!(
         body.marks[0].dz < 0.0,
@@ -787,14 +889,14 @@ fn roi_outside_the_image_is_a_config_error() {
 
 #[test]
 fn too_small_still_reports_the_diagnostics() {
-    let m = rect(700, 800, 380, 400);
+    let m = rect(700, 800, 380, 399);
     for frame in [OutputFrame::Optical, OutputFrame::Body] {
         let r = run(&settings_a(mark_settings()), frame, &[m.clone()], None);
         assert_eq!(r.status, Status::MarkATooSmall);
         let x = &r.marks[0];
         assert!(x.dx.is_nan() && x.dy.is_nan() && x.dz.is_nan());
         approx(x.scale_m_per_px, 0.005);
-        approx(x.feature_row_px, 390.0);
+        approx(x.feature_row_px, 389.5);
         approx(x.feature_col_px, 750.0);
     }
 }
@@ -819,7 +921,7 @@ fn disabled_mark_b_with_invalid_settings_is_not_an_error() {
         mark_b: b,
     };
     assert!(s.validate(W, H).is_ok());
-    let (opt, _) = check_both(&s, &[mark()], None, 0, 0.1, -0.02);
+    let (opt, _) = check_both(&s, &[mark()], None, 0, MARK_DX, MARK_DY);
     assert_eq!(opt.marks.len(), 1);
 }
 
@@ -834,11 +936,18 @@ fn largest_with_equal_areas_takes_the_first_instance() {
         &[left.clone(), right.clone()],
         None,
         0,
-        0.1,
-        -0.02,
+        MARK_DX,
+        MARK_DY,
     );
     approx(opt.marks[0].feature_col_px, 750.0);
-    let (opt, _) = check_both(&settings_a(a), &[right, left], None, 0, 0.5, -0.02);
+    let (opt, _) = check_both(
+        &settings_a(a),
+        &[right, left],
+        None,
+        0,
+        250.0 * MARK_SCALE,
+        MARK_DY,
+    );
     approx(opt.marks[0].feature_col_px, 950.0);
 }
 
@@ -856,7 +965,7 @@ fn centroid_counts_only_the_foreground_inside_the_roi() {
     paint(&mut px, 0, 639, 0, 959);
     paint(&mut px, 700, 800, 600, 959);
     let m = Mask::new(W, H, px).unwrap();
-    let (opt, _) = check_both(&settings_a(a), &[m], None, 0, 0.1, -0.02);
+    let (opt, _) = check_both(&settings_a(a), &[m], None, 0, MARK_DX, MARK_DY);
     approx(opt.marks[0].feature_row_px, 405.0);
     approx(opt.marks[0].feature_col_px, 750.0);
 }
@@ -987,7 +1096,7 @@ fn masks_of_different_sizes_are_an_input_error() {
 fn disabled_mark_b_with_a_different_mask_size_is_ignored() {
     let s = settings_a(mark_settings());
     let b = [small_frame_mark()];
-    let (opt, body) = check_both(&s, &[mark()], Some(&b), 0, 0.1, -0.02);
+    let (opt, body) = check_both(&s, &[mark()], Some(&b), 0, MARK_DX, MARK_DY);
     assert_eq!(opt.marks.len(), 1);
     assert_eq!(body.marks.len(), 1);
 }
@@ -1010,11 +1119,11 @@ fn without_mark_a_masks_the_roi_is_checked_against_the_mark_b_size() {
         let r = compute(&ok, frame, &[], Some(&b)).expect("roi fits the mark_b size");
         assert_eq!(r.status, Status::MarkANotFound);
         assert_all_nan(&r.marks[0]);
-        approx(r.marks[1].scale_m_per_px, 0.002);
+        approx(r.marks[1].scale_m_per_px, MARK_SCALE);
     }
     let r = compute(&ok, OutputFrame::Optical, &[], Some(&b)).unwrap();
-    approx(r.marks[1].dx, 0.06);
-    approx(r.marks[1].dy, -0.01);
+    approx(r.marks[1].dx, 30.0 * MARK_SCALE);
+    approx(r.marks[1].dy, -5.0 * MARK_SCALE);
 
     let mut s = ok.clone();
     s.mark_b.roi = Roi { x: 0..W, y: 0..480 };

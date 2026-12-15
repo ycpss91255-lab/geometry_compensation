@@ -33,7 +33,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         },
         scale: Scale {
             source: ScaleSource::KnownHeight,
-            known_height_m: Some(0.1),
+            known_height_m: Some(0.102),
             known_width_m: None,
             fixed_m_per_px: None,
         },

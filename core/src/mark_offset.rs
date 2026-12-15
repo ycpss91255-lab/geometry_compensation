@@ -368,8 +368,8 @@ fn measure(
             failure: Some(Failure::NotFound),
         };
     };
-    let h = f64::from(stats.ymax - stats.ymin);
-    let w = f64::from(stats.xmax - stats.xmin);
+    let h = f64::from(stats.ymax - stats.ymin + 1);
+    let w = f64::from(stats.xmax - stats.xmin + 1);
     let n = stats.count as f64;
     let v = match settings.feature.row {
         RowFeature::BboxCenter => (f64::from(stats.ymin) + f64::from(stats.ymax)) / 2.0,
