@@ -4,18 +4,27 @@ setup() {
   load test_helper
 }
 
-@test "running on ROS 2 Humble (ROS_DISTRO=humble)" {
+@test "no ROS environment (ROS_DISTRO unset)" {
   echo "ROS_DISTRO=${ROS_DISTRO:-<unset>}"
-  [ "${ROS_DISTRO:-}" = "humble" ]
+  [ -z "${ROS_DISTRO:-}" ]
 }
 
-@test "ROS 2 Humble is installed under /opt/ros/humble" {
-  [ -f /opt/ros/humble/setup.bash ]
+@test "no ROS installation under /opt/ros" {
+  run ls -A /opt/ros
+  echo "/opt/ros: ${output}"
+  [ ! -e /opt/ros ]
 }
 
-@test "ros2 and colcon are on PATH" {
-  command -v ros2
-  command -v colcon
+@test "no interface packages under /opt/interfaces" {
+  run ls -A /opt/interfaces
+  echo "/opt/interfaces: ${output}"
+  [ ! -e /opt/interfaces ]
+}
+
+@test "ros2 and colcon are not on PATH" {
+  run bash -c 'command -v ros2 colcon'
+  echo "found: ${output:-<none>}"
+  [ -z "${output}" ]
 }
 
 @test "cargo is on PATH and runs" {
@@ -32,11 +41,10 @@ setup() {
   [[ "${output}" == rustc\ * ]]
 }
 
-@test "colcon can build Cargo packages (colcon-cargo / colcon-ros-cargo)" {
-  run colcon build --help
+@test "cargo fmt and cargo clippy run" {
+  run bash -c 'cargo fmt --version && cargo clippy --version'
   echo "${output}"
   [ "${status}" -eq 0 ]
-  [[ "${output}" == *--cargo-args* ]]
 }
 
 @test "repo source is mounted at RS_SRC" {

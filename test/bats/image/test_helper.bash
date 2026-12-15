@@ -53,7 +53,7 @@ rs_in() {
   done
   shift
   docker run --rm --entrypoint /bin/bash "${opts[@]}" "${image}" -c \
-    'if [ -n "${ROS_DISTRO:-}" ] && [ -f "/opt/ros/${ROS_DISTRO}/setup.bash" ]; then source "/opt/ros/${ROS_DISTRO}/setup.bash"; fi; '"$1"
+    "$1"
 }
 
 rs_cargo_probe() {

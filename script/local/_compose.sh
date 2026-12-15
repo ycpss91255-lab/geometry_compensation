@@ -21,6 +21,6 @@ rs_compose_run() {
     -w /src/ros_node-rs \
     "${opts[@]}" \
     "${service}" \
-    bash -c 'source "/opt/ros/${ROS_DISTRO}/setup.bash" && '"${snippet}" \
+    bash -c "${snippet}" \
     bash "$@"
 }

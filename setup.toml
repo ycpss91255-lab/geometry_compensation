@@ -28,7 +28,7 @@ value = "Asia/Taipei"
 
 [[build.args]]
 key = "BASE_IMAGE"
-value = "ros:humble-ros-base"
+value = "ubuntu:22.04"
 
 [deploy]
 gpu_mode = "auto"

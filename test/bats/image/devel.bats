@@ -70,3 +70,22 @@ setup_file() {
   echo "${output}"
   [ "${status}" -eq 0 ]
 }
+
+@test "devel has no /opt/ros, no /opt/interfaces and no colcon" {
+  run rs_in "${DEVEL_TAG}" -- 'ls -d /opt/ros /opt/interfaces 2>/dev/null; command -v colcon ros2; true'
+  echo "found: ${output:-<none>}"
+  [ "${status}" -eq 0 ]
+  [ -z "${output}" ]
+}
+
+@test "devel: cargo test runs a crate's tests" {
+  # shellcheck disable=SC2016 # expanded in the container
+  run rs_in "${DEVEL_TAG}" --user 4242:4242 -e HOME=/tmp -- '
+    d="$(mktemp -d)" && mkdir -p "${d}/src" &&
+    printf "[package]\nname = \"probe\"\nversion = \"0.0.0\"\nedition = \"2021\"\n" >"${d}/Cargo.toml" &&
+    echo "#[test] fn probe_runs() { assert_eq!(1 + 1, 2); }" >"${d}/src/lib.rs" &&
+    CARGO_TARGET_DIR="${d}/target" cargo test --offline --manifest-path "${d}/Cargo.toml"'
+  echo "${output}"
+  [ "${status}" -eq 0 ]
+  [[ "${output}" == *"test probe_runs ... ok"* ]]
+}
