@@ -1,7 +1,7 @@
 use std::sync::{Mutex, MutexGuard, OnceLock};
 
+use geometry_compensation_core::Prefixer;
 use log::{Level, LevelFilter, Log, Metadata, Record};
-use node_core::Prefixer;
 
 struct Capture(Mutex<Vec<(Level, String)>>);
 

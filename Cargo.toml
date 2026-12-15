@@ -10,5 +10,5 @@ license = "Apache-2.0"
 publish = false
 
 [workspace.dependencies]
-node_core = { path = "core" }
+geometry_compensation_core = { path = "core" }
 log = { version = "0.4", features = ["std"] }
