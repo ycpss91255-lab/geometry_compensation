@@ -11,7 +11,7 @@ run_spec() {
   echo "${output}"
 }
 
-@test "README.md explains the template (test/sh/readme_test.sh)" {
+@test "README.md documents mark offsets and standalone verification (test/sh/readme_test.sh)" {
   run_spec readme_test.sh
   [ "${status}" -eq 0 ]
 }
