@@ -1,40 +1,36 @@
-# ros_node-rs
+# geometry_compensation
 
-純 Rust 核心 crate（Rust 1.85），以及其他 repo 可以直接 `FROM` 的共用映像。
+## 用途
 
-## 目錄結構
+Rust 函式庫 `geometry_compensation_core` 的 `mark_offset::compute` 從遮罩找出 mark 的特徵點，計算它相對於目標點的偏移，並將像素距離換算成公尺。
 
-```text
-core/      純 Rust 核心（crate node_core），只用 log crate，不依賴 ROS
-script/    just 指令的實作
-test/      bats 測試、shell 測試
-doc/       文件
+## 輸入
+
+- **mark 遮罩（mask）**：用 `Mask::new(width, height, pixels)` 建立。像素逐列排列，非零值代表前景。所有參與計算的遮罩須同尺寸。
+- **已知尺寸**：以 mark 的實際高度或寬度（公尺）除以外框對應的像素跨度，得到每像素的公尺數。也可直接指定尺度，或讓 mark B 沿用 mark A 的尺度。
+- **相機內參**：若以主點為目標，將主點的 `cx`、`cy` 分別填入 `Target.col_px`、`Target.row_px`。
+- **任務設定**：在 `Settings` 中啟用 mark A，視需要啟用 mark B。各自指定搜尋區域、遮罩選取方式、最小跨度、特徵點、目標點與尺度來源。呼叫 `compute` 時用 `OutputFrame` 選擇輸出座標系。
+
+## 輸出
+
+`Outcome.marks` 依 A、B 順序列出已啟用的 mark。每筆包含特徵點的像素座標、尺度與偏移（公尺）。先檢查 `status` 是否為 `Status::Ok`。找不到 mark 或外框太小時，`reason` 會說明原因。設定錯誤或遮罩尺寸不一致時，`compute` 回傳 `Err(ComputeError)`。
+
+| 座標系 | dx | dy | dz |
+| --- | --- | --- | --- |
+| optical | 向右為正 | 向下為正 | NaN |
+| body | NaN | −optical dx | −optical dy |
+
+## 驗證
+
+在專案根目錄使用 Rust 1.85 或更新版本執行測試與[合成資料範例](core/examples/synthetic.rs)。
+
+```sh
+cargo test
+cargo run --example synthetic
 ```
 
-## 開發
+範例在記憶體中建立矩形遮罩。矩形上下邊界相距 50 px，已知高度為 0.1 m，尺度為 0.002 m/px。矩形中心 (750, 405) 相對於合成主點 (700.0, 415.0) 向右 50 px、向上 10 px，因此預期輸出為
 
-所有建置與測試都在 Docker 裡跑，host 只需要 Docker 和 just。
-
-| 指令 | 內容 |
-|---|---|
-| `just build` | 建 devel 映像，在容器裡 `cargo build`（輸出在 `target/`） |
-| `just test` | 建 devel-test 映像，跑 `test/bats/` 的 unit、repo、image 三組測試，含 `cargo test --workspace` |
-| `just lint` | 在 devel 映像裡跑 `cargo fmt --check` 和 `cargo clippy`（警告視為錯誤） |
-| `just docker run` | 進入 devel 容器的互動 shell |
-
-本機映像名稱是 `<user>/ros_node-rs:devel`（`<user>` 是 `.env.generated` 的 `DOCKER_HUB_USER`）。devel 容器的使用者和 host 帳號相同，`.env.generated` 的 `WS_PATH` 掛載在容器的 `~/work`。
-
-CI（`.github/workflows/main.yaml`）的 `gate` 跑 `just test`。
-
-## 從範本建立 node repo
-
-1. 在 GitHub 上按 **Use this template** 建立新 repo，clone 下來後先跑 `just test`，確認全部通過。
-2. 改 repo 名稱：`setup.toml` 的 `[[image.rules]] rule = "string:ros_node-rs"`，以及 `.github/workflows/main.yaml` 裡的 `image_name`、`archive_name_prefix`。`publish-rust-base` job 發布的是共用映像，node repo 不需要。
-3. 套件名稱在整個系統裡不能重複：把核心 crate `node_core` 改名為 `<module>_core`。要改的檔案：
-   - `Cargo.toml`：`[workspace.dependencies]` 的 `node_core`。
-   - `core/Cargo.toml`：`[package] name`。
-   - `core/tests` 裡的 `use node_core::…` 路徑。
-   - `Cargo.lock`：改完後在 devel 容器裡跑 `cargo update --workspace` 重新產生（`just build`、`just test`、`just lint` 都用 `--locked`，lock 裡還是舊名稱會失敗）。
-   - 最後在 devel 容器裡跑 `cargo fmt --all`：名稱變了，rustfmt 要的 `use` 排序可能跟著變（例如 `use <module>_core` 排到 `use log` 前面），不跑的話 `just lint` 會失敗。
-4. 把 `core/` 的範例處理換成你的核心邏輯。
-5. `test/` 裡的測試是針對 repo 名稱寫的：照 TDD 先把測試改成新的名稱和行為，再改程式，最後 `just test`、`just lint` 都要通過。
+```text
+optical dx=0.100 m dy=-0.020 m
+```
