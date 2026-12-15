@@ -204,6 +204,12 @@ run_merge() {
   contains_all "${output}" "./script/build.sh devel" "rs_compose_run devel" "cargo fmt --all --check"
 }
 
+@test "gate: runs cargo clippy -D warnings in the devel image, as just lint does" {
+  run gate_resolved
+  echo "${output}"
+  contains_all "${output}" "./script/build.sh devel" "rs_compose_run devel" "cargo clippy --workspace --all-targets --locked -- -D warnings"
+}
+
 @test "merge: needs gate" {
   run job_needs merge
   echo "needs: ${output//$'\n'/ }"

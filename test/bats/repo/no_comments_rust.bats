@@ -5,7 +5,7 @@ setup() {
 }
 
 rust_sources() {
-  find "${RS_SRC}/core" "${RS_SRC}/ros" -type f -name '*.rs' -not -path '*/target/*' | sort
+  find "${RS_SRC}/core" -type f -name '*.rs' -not -path '*/target/*' | sort
 }
 
 rust_comment_lines() {
@@ -17,13 +17,13 @@ rust_comment_lines() {
   done < <(rust_sources)
 }
 
-@test "core and ros Rust sources exist" {
+@test "core Rust sources exist" {
   run rust_sources
   [ "${status}" -eq 0 ]
   [ -n "${output}" ]
 }
 
-@test "core and ros Rust sources and tests carry no // /// //! comments" {
+@test "core Rust sources and tests carry no // /// //! comments" {
   run rust_comment_lines
   echo "${output}"
   [ -z "${output}" ]

@@ -20,16 +20,3 @@ setup() {
   echo "exit=${rc}"
   [ "${rc}" -eq 0 ] || { tail -n 80 "${LOG}"; false; }
 }
-
-@test "cargo test ran the ROS package's library unit tests (more than 0 passed)" {
-  local passed
-  passed="$(awk -v pkg="${PKG}" '
-    /^ *Running / { cur = ($0 ~ /unittests src\/lib\.rs/ && $0 ~ ("/" pkg "-[0-9a-f]+\\)")) }
-    cur && /^test result:/ {
-      for (i = 1; i <= NF; i++) if ($(i + 1) == "passed;") { print $i; exit }
-    }
-  ' "${LOG}")"
-  echo "${PKG} lib tests passed: [${passed}]"
-  [ -n "${passed}" ] || { echo "no ${PKG} lib test result in the log:"; grep -E '^ *Running |^test result:' "${LOG}"; false; }
-  [ "${passed}" -gt 0 ]
-}

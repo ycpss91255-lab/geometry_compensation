@@ -101,28 +101,11 @@ ENV CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS="fallback"
 
 ENTRYPOINT []
 
-FROM rust-base AS interfaces
-
-SHELL ["/bin/bash", "-x", "-euo", "pipefail", "-c"]
-
-COPY interfaces.repos /tmp/interfaces/interfaces.repos
-RUN mkdir -p /tmp/interfaces/src /opt/interfaces && \
-    vcs import --shallow --input /tmp/interfaces/interfaces.repos /tmp/interfaces/src && \
-    set +u && source "/opt/ros/${ROS_DISTRO}/setup.bash" && set -u && \
-    COLCON_LOG_PATH=/tmp/interfaces/log colcon build \
-        --base-paths /tmp/interfaces/src \
-        --build-base /tmp/interfaces/build \
-        --install-base /opt/interfaces/install \
-        --event-handlers console_direct+ && \
-    rm -rf /tmp/interfaces
-
 FROM rust-base AS devel-base
 
 ARG DEBIAN_FRONTEND=noninteractive
 
 SHELL ["/bin/bash", "-x", "-euo", "pipefail", "-c"]
-
-COPY --from=interfaces /opt/interfaces/install /opt/interfaces/install
 
 ARG USER_NAME="user"
 ARG USER_GID=1000
@@ -172,10 +155,8 @@ COPY --chown="${USER}":"${GROUP}" --chmod=0755 "${CONFIG_SRC}" "${CONFIG_DIR}"
 
 COPY Cargo.toml Cargo.lock /tmp/cargo-fetch/
 COPY core/Cargo.toml /tmp/cargo-fetch/core/
-COPY ros/Cargo.toml /tmp/cargo-fetch/ros/
-RUN mkdir -p /tmp/cargo-fetch/core/src /tmp/cargo-fetch/ros/src/bin && \
-    touch /tmp/cargo-fetch/core/src/lib.rs /tmp/cargo-fetch/ros/src/lib.rs \
-          /tmp/cargo-fetch/ros/src/main.rs /tmp/cargo-fetch/ros/src/bin/node_ready.rs && \
+RUN mkdir -p /tmp/cargo-fetch/core/src && \
+    touch /tmp/cargo-fetch/core/src/lib.rs && \
     cargo fetch --locked --manifest-path /tmp/cargo-fetch/Cargo.toml && \
     rm -rf /tmp/cargo-fetch && \
     chmod -R a+rwX "${CARGO_HOME}/registry" "${CARGO_HOME}/git"

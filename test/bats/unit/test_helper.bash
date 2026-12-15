@@ -1,21 +1,7 @@
 RS_SRC="${RS_SRC:-$(cd "${BATS_TEST_DIRNAME}/../../.." && pwd)}"
 RS_WS="${RS_WS:-/tmp/rs_ws}"
-RS_FIXTURES="${RS_SRC}/test/fixtures"
 export RS_SRC RS_WS
-
-# shellcheck source=SCRIPTDIR/../../package_names.sh
-source "${RS_SRC}/test/package_names.sh"
-export PKG CORE
 export CARGO_TARGET_DIR="${RS_WS}/target"
-
-if [[ -f "/opt/ros/${ROS_DISTRO:-humble}/setup.bash" ]]; then
-  # shellcheck disable=SC1090
-  source "/opt/ros/${ROS_DISTRO:-humble}/setup.bash"
-fi
-if [[ -f /opt/interfaces/install/setup.bash ]]; then
-  # shellcheck disable=SC1091
-  source /opt/interfaces/install/setup.bash
-fi
 
 rs_stage_src() {
   if [[ ! -d "${RS_WS}/src" ]]; then
@@ -57,25 +43,3 @@ rs_dep_tree_names() {
 }
 
 export RS_ROS_CRATE_RE='^(rclrs|rcl|rcl_[a-z0-9_]+|rmw|rmw_[a-z0-9_]+|rcutils|rosidl_[a-z0-9_]+|ros-env|ros_env|ament_rs|ament-rs|r2r|ros2[a-z0-9_-]*|rclrust|builtin_interfaces|[a-z0-9_]+_msgs|[a-z0-9_]+_interfaces|[a-z0-9_]+_srvs)$'
-
-rs_fixture_build_once() {
-  local ws="${RS_WS}/fixtures_ws"
-  if [[ ! -f "${ws}/build.status" ]]; then
-    mkdir -p "${ws}/src"
-    cp -a "${RS_FIXTURES}/." "${ws}/src/"
-    local rc=0
-    (
-      cd "${ws}" &&
-        COLCON_LOG_PATH="${ws}/log" colcon build \
-          --base-paths "${ws}/src" \
-          --build-base "${ws}/build" \
-          --install-base "${ws}/install" \
-          --event-handlers console_direct+
-    ) >"${ws}/build.log" 2>&1 || rc=$?
-    echo "${rc}" >"${ws}/build.status"
-  fi
-  if [[ -f "${ws}/install/setup.bash" ]]; then
-    # shellcheck disable=SC1091
-    source "${ws}/install/setup.bash"
-  fi
-}
