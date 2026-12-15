@@ -19,6 +19,10 @@ pub struct Mask {
     px: Vec<u8>,
 }
 
+pub(crate) fn pixel_index(width: u32, x: u32, y: u32) -> Option<usize> {
+    usize::try_from(u64::from(y) * u64::from(width) + u64::from(x)).ok()
+}
+
 impl Mask {
     pub fn new(width: u32, height: u32, px: Vec<u8>) -> Result<Self, InvalidMask> {
         if px.len() as u64 != u64::from(width) * u64::from(height) {
@@ -28,7 +32,9 @@ impl Mask {
     }
 
     fn is_set(&self, x: u32, y: u32) -> bool {
-        x < self.width && y < self.height && self.px[(y * self.width + x) as usize] != 0
+        x < self.width
+            && y < self.height
+            && pixel_index(self.width, x, y).is_some_and(|i| self.px[i] != 0)
     }
 }
 
@@ -466,4 +472,22 @@ pub fn compute(
         status,
         reason,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::pixel_index;
+
+    #[test]
+    fn pixel_index_at_u32_max() {
+        let expected = usize::try_from(u32::MAX).ok();
+        assert_eq!(pixel_index(65_536, 65_535, 65_535), expected);
+    }
+
+    #[test]
+    fn pixel_index_one_past_u32_max() {
+        let expected = usize::try_from(1_u64 << 32).ok();
+        assert_eq!(pixel_index(65_536, 0, 65_536), expected);
+        assert_eq!(pixel_index(u32::MAX, 1, 1), expected);
+    }
 }

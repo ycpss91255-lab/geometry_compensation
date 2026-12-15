@@ -10,5 +10,4 @@ build *args:
     ./script/local/build.sh "$@"
 
 e2e:
-    @log=$(./script/build.sh devel 2>&1) || { echo "$log" >&2; exit 1; }
-    @COMPOSE_PROGRESS=quiet bash -ec 'source script/local/_compose.sh && rs_compose_run devel ro -- "cargo run --quiet --locked --example e2e"'
+    @./script/local/e2e.sh
