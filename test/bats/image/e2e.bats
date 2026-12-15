@@ -45,11 +45,12 @@ SH
 check_comparisons() {
   [ -f .devel-example ]
   local number='[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'
+  local value="(${number}|NaN|OK|MARK_[AB]_(NOT_FOUND|TOO_SMALL))([[:space:]]|$)"
   local sep='[[:space:]:=]*' line count=0
   for line in "${lines[@]}"; do
     [[ ${line} =~ (actual|expected|tol|實際值|預期值|容差) ]] || continue
-    [[ ${line} =~ (actual|實際值)${sep}${number} ]]
-    [[ ${line} =~ (expected|預期值)${sep}${number} ]]
+    [[ ${line} =~ (actual|實際值)${sep}${value} ]]
+    [[ ${line} =~ (expected|預期值)${sep}${value} ]]
     [[ ${line} =~ (tolerance|tol|容差)${sep}${number} ]]
     count=$((count + 1))
   done
