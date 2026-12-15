@@ -404,6 +404,35 @@ fn largest_counts_area_inside_the_roi_only() {
     );
 }
 
+fn assert_too_small_with_nan_scale(a: MarkSettings, mask: Mask) {
+    let r = run(&settings_a(a), OutputFrame::Optical, &[mask], None);
+    assert_eq!(r.status, Status::MarkATooSmall);
+    let x = &r.marks[0];
+    assert!(x.dx.is_nan() && x.dy.is_nan() && x.dz.is_nan());
+    assert!(
+        x.scale_m_per_px.is_nan(),
+        "scale_m_per_px = {}, want NaN",
+        x.scale_m_per_px
+    );
+}
+
+#[test]
+fn single_row_with_known_height_has_nan_scale() {
+    assert_too_small_with_nan_scale(mark_settings(), rect(700, 800, 380, 380));
+}
+
+#[test]
+fn single_column_with_known_width_has_nan_scale() {
+    let mut a = mark_settings();
+    a.scale = Scale {
+        source: ScaleSource::KnownWidth,
+        known_height_m: None,
+        known_width_m: Some(0.2),
+        fixed_m_per_px: None,
+    };
+    assert_too_small_with_nan_scale(a, rect(700, 700, 380, 430));
+}
+
 #[test]
 fn bbox_height_equal_to_min_extent_is_too_small() {
     let m = rect(700, 800, 380, 400);
