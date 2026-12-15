@@ -39,20 +39,25 @@ if [ ! -f "$DOC" ]; then
 	exit 1
 fi
 
-first=$(grep -m1 '^# ' "$DOC")
-[ "$first" = "# ros_node-rs" ] || fail "title is '$first', want '# ros_node-rs'"
-if grep -qF 'rust_ros2_template' "$DOC"; then
-	fail "old name rust_ros2_template still in $DOC"
-fi
+need_in '用途' 'geometry_compensation_core' 'mark' '偏移'
+need_in '輸入' 'mark' 'mask' '已知尺寸' '相機內參' '任務設定'
+need_in '輸出' 'mark' '偏移' 'status' 'optical' 'body' '座標'
+need_in '驗證' 'cargo test' 'cargo run --example synthetic'
 
-need_in '從範本建立 node repo' \
-	'Use this template' \
-	'node_core' \
-	'just test'
+for pat in 'ros_node-rs' 'rust_ros2_template' 'node_core' 'Use this template' '從範本建立' 'node repo' 'publish-rust-base'; do
+	if grep -qiF "$pat" "$DOC"; then
+		fail "$DOC still mentions the template ('$pat')"
+	fi
+done
 
-need_in '目錄結構' 'core/' 'test/'
-
-need_in '開發' 'just build' 'just test' 'just lint' 'Docker'
+for pat in 'pipeline|pipe[-_ ]line|scheduler|(^|[^a-z])workflow([^a-z]|$)|upstream|downstream' \
+	'管線|流水線|排程|上游|下游|工作流' \
+	'vision_depth|object_pose|vision_interfaces|module[.]toml' \
+	'貨架|儲位|棧板|pallet|shelf|shelves|(^|[^a-z])racks?([^a-z]|$)'; do
+	if grep -qiE "$pat" "$DOC"; then
+		fail "$DOC contains pipeline terminology: $(grep -niE "$pat" "$DOC" | head -n 3)"
+	fi
+done
 
 if has_heading '共用映像'; then
 	fail "$DOC still has the ROS shared-image section '## 共用映像'"
@@ -68,11 +73,6 @@ for pat in '/home/' '/Users/' '/root/'; do
 		fail "$DOC contains a home path ('$pat'): $(grep -nF "$pat" "$DOC" | head -n 3)"
 	fi
 done
-bad=$(grep -oE '[^[:space:]`"(]+/ros_node-rs:devel' "$DOC" | grep -vxF '<user>/ros_node-rs:devel')
-[ -z "$bad" ] || fail "local image names must be '<user>/ros_node-rs:devel', found: $bad"
-grep -qF '<user>/ros_node-rs:devel' "$DOC" ||
-	fail "$DOC does not name the local image '<user>/ros_node-rs:devel'"
-
 if [ "$failures" -ne 0 ]; then
 	echo "FAILED: $failures check(s) failed"
 	exit 1
