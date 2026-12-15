@@ -6,7 +6,6 @@
 
 ```text
 core/      純 Rust 核心（crate node_core），只用 log crate，不依賴 ROS
-config/    base 的 component 設定
 script/    just 指令的實作
 test/      bats 測試、shell 測試
 doc/       文件
@@ -39,26 +38,3 @@ CI（`.github/workflows/main.yaml`）的 `gate` 跑 `just test`。
    - 最後在 devel 容器裡跑 `cargo fmt --all`：名稱變了，rustfmt 要的 `use` 排序可能跟著變（例如 `use <module>_core` 排到 `use log` 前面），不跑的話 `just lint` 會失敗。
 4. 把 `core/` 的範例處理換成你的核心邏輯。
 5. `test/` 裡的測試是針對 repo 名稱寫的：照 TDD 先把測試改成新的名稱和行為，再改程式，最後 `just test`、`just lint` 都要通過。
-
-## 共用映像
-
-CI 在 main 上發布 `ghcr.io/ycpss91255-lab/ros_node-rs:main-rust-base`（linux/amd64＋linux/arm64）；打 tag 時發布 `ghcr.io/ycpss91255-lab/ros_node-rs:<tag>-rust-base`，沒有 `latest`。
-
-內容：ROS 2 Humble（ros:humble-ros-base）、Rust 1.85（含 rustfmt、clippy）、rosidl_generator_rs、colcon-cargo、colcon-ros-cargo、cargo-ament-build。
-
-- 沒有 user 層，以 root 執行；`ENTRYPOINT []`，不會自動載入 ROS 環境，要自己 `source /opt/ros/humble/setup.bash`：
-  ```sh
-  docker run --rm ghcr.io/ycpss91255-lab/ros_node-rs:main-rust-base \
-    bash -c 'source /opt/ros/humble/setup.bash && cargo --version'
-  ```
-- 用 base 範本的 repo 把它設成 `BASE_IMAGE` 時，要避開 base#2590（apt mirror 被重複替換）：在 `setup.toml` 的 `[[build.args]]` 和 CI 的 `build_args` 都設 `APT_MIRROR_UBUNTU=archive.ubuntu.com`。
-  ```toml
-  [[build.args]]
-  key = "APT_MIRROR_UBUNTU"
-  value = "archive.ubuntu.com"
-  ```
-  ```yaml
-  build_args: |
-    BASE_IMAGE=ghcr.io/ycpss91255-lab/ros_node-rs:main-rust-base
-    APT_MIRROR_UBUNTU=archive.ubuntu.com
-  ```

@@ -1,4 +1,4 @@
-ARG BASE_IMAGE="ubuntu:24.04"
+ARG BASE_IMAGE="ubuntu:22.04"
 ARG TEST_TOOLS_IMAGE
 
 # hadolint ignore=DL3006
@@ -62,23 +62,21 @@ RUN /usr/local/libexec/base/apt-retry.sh 4 15 -- apt-get dist-upgrade -y \
         -o Dpkg::Options::="--force-confold" \
         && \
     /usr/local/libexec/base/apt-retry.sh 4 15 -- apt-get install -y --no-install-recommends \
-        python3-pip \
-        "ros-${ROS_DISTRO}-rosidl-generator-rs" \
+        curl \
+        ca-certificates \
+        build-essential \
         && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/* && \
-    pip3 install --no-cache-dir colcon-cargo colcon-ros-cargo && \
     dpkg-query -W > /usr/local/share/base/packages.txt
 
 ARG RUST_VERSION="1.85.0"
-ARG CARGO_AMENT_BUILD_VERSION="0.1.11"
 ENV RUSTUP_HOME="/opt/rust/rustup" \
     CARGO_HOME="/opt/rust/cargo"
 ENV PATH="${CARGO_HOME}/bin:${PATH}"
 RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | \
         sh -s -- -y --no-modify-path --profile minimal \
             --default-toolchain "${RUST_VERSION}" --component rustfmt,clippy && \
-    cargo install --locked "cargo-ament-build@${CARGO_AMENT_BUILD_VERSION}" && \
     rm -rf "${CARGO_HOME}/registry" "${CARGO_HOME}/git" && \
     mkdir -m 0777 "${CARGO_HOME}/registry" "${CARGO_HOME}/git" && \
     touch "${CARGO_HOME}/.package-cache" "${CARGO_HOME}/.package-cache-mutate" && \
@@ -146,12 +144,10 @@ ARG USER="${USER_NAME}"
 ARG GROUP="${USER_GROUP}"
 ARG ENTRYPOINT_FILE="script/entrypoint.sh"
 ARG CONFIG_DIR="/tmp/config"
-ARG CONFIG_SRC="config"
 
 COPY --chmod=0755 "./${ENTRYPOINT_FILE}" "/entrypoint.sh"
 COPY --chmod=0755 .base/dist/script/docker/runtime/ /usr/local/lib/base/
 COPY --chown="${USER}":"${GROUP}" --chmod=0755 .base/dist/config "${CONFIG_DIR}"
-COPY --chown="${USER}":"${GROUP}" --chmod=0755 "${CONFIG_SRC}" "${CONFIG_DIR}"
 
 COPY Cargo.toml Cargo.lock /tmp/cargo-fetch/
 COPY core/Cargo.toml /tmp/cargo-fetch/core/

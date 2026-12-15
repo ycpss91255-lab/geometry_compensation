@@ -1,14 +1,11 @@
 [[image.rules]]
-rule = "string:geometry_compensation"
+rule = "@basename"
 
 [[image.rules]]
 rule = "prefix:docker_"
 
 [[image.rules]]
 rule = "suffix:_ws"
-
-[[image.rules]]
-rule = "@basename"
 
 [build]
 target_arch = ""
@@ -28,7 +25,7 @@ value = "Asia/Taipei"
 
 [[build.args]]
 key = "BASE_IMAGE"
-value = "ros:humble-ros-base"
+value = "ubuntu:22.04"
 
 [deploy]
 gpu_mode = "auto"
