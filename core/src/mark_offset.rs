@@ -401,7 +401,7 @@ fn measure(
             dx,
             dy,
             dz,
-            scale_m_per_px: s,
+            scale_m_per_px: if s.is_finite() { s } else { f64::NAN },
             feature_row_px: v,
             feature_col_px: u,
         },
